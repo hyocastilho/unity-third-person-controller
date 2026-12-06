@@ -138,7 +138,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2584641278423287896, guid: 580cc6b7383632745add7a1ee6560042, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1
+      value: -1.08
       objectReference: {fileID: 0}
     - target: {fileID: 2584641278423287896, guid: 580cc6b7383632745add7a1ee6560042, type: 3}
       propertyPath: m_LocalPosition.z
@@ -354,6 +354,15 @@ MonoBehaviour:
   cameraRadius: 0.25
   minDistance: 0.75
   tightSpaceLift: 0.6
+  enableCameraBob: 1
+  walkBobFrequency: 10
+  walkBobAmplitude: 0.035
+  sprintBobFrequency: 14
+  sprintBobAmplitude: 0.055
+  bobSmoothSpeed: 10
+  enableSprintFov: 1
+  sprintFovBoost: 7
+  fovTransitionSpeed: 8
 --- !u!4 &332761290 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1315056713424318770, guid: 209218a5330521142aebc5934bb22d09, type: 3}
@@ -1108,6 +1117,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Player.PlayerMovement
   cameraTransform: {fileID: 330585546}
   moveSpeed: 5
+  sprintSpeed: 8.5
   rotationSpeed: 12
   jumpHeight: 1.2
   gravity: -22
@@ -1124,6 +1134,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Player.PlayerAnimator
   animator: {fileID: 1137832095}
+  walkAnimSpeed: 1
+  sprintAnimSpeed: 1.4
+  speedBlendRate: 10
 --- !u!4 &1628508890 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 480148252241008017, guid: 12eec7068970e374a9be567b7d468030, type: 3}
