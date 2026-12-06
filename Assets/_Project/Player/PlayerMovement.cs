@@ -11,12 +11,15 @@ namespace PrototipoMove.Player
 
         [Header("Configurações de Movimento")]
         [SerializeField] private float moveSpeed = 5f;
+        [SerializeField] private float sprintSpeed = 8.5f;
         [SerializeField] private float rotationSpeed = 12f;
         [SerializeField] private float jumpHeight = 1.2f;
         [SerializeField] private float gravity = -22f;
 
         private CharacterController controller;
         private Vector3 verticalVelocity;
+
+        public bool IsSprinting { get; private set; }
 
         private void Awake()
         {
@@ -26,10 +29,19 @@ namespace PrototipoMove.Player
         private void Update()
         {
             Vector3 moveDirection = GetMoveDirection();
+            bool hasMoveInput = moveDirection.sqrMagnitude > 0.01f;
+
+            IsSprinting = Keyboard.current != null
+                && Keyboard.current.leftShiftKey.isPressed
+                && hasMoveInput
+                && controller.isGrounded;
+
+            float currentSpeed = IsSprinting ? sprintSpeed : moveSpeed;
+
             HandleRotation(moveDirection);
             HandleGravityAndJump();
 
-            Vector3 finalVelocity = (moveDirection * moveSpeed) + verticalVelocity;
+            Vector3 finalVelocity = (moveDirection * currentSpeed) + verticalVelocity;
             controller.Move(finalVelocity * Time.deltaTime);
         }
 

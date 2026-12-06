@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using PrototipoMove.Player;
 
 namespace PrototipoMove.Camera
 {
@@ -8,8 +9,8 @@ namespace PrototipoMove.Camera
         [Header("Alvo e Posição")]
         [SerializeField] private Transform target;
         [SerializeField] private Vector3 tpcOffset = new Vector3(0f, 1.2f, -4.5f);
-        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.7f, 0.5f, -2.0f);
-        [SerializeField] private float transitionSpeed = 10f;
+        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.7f, 0.8f, -2.2f);
+        [SerializeField] private float transitionSpeed = 6f;
 
         [Header("Controle do Mouse")]
         [SerializeField] private float mouseSensitivity = 0.15f;
@@ -24,6 +25,19 @@ namespace PrototipoMove.Camera
         [SerializeField] private float minDistance = 0.75f; // Maior que o raio da cápsula (0.5) + Near (0.1)
         [SerializeField] private float tightSpaceLift = 0.6f; // Elevação extra quando espremida contra parede
 
+        [Header("Camera Bob (Passos)")]
+        [SerializeField] private bool enableCameraBob = true;
+        [SerializeField] private float walkBobFrequency = 10f;
+        [SerializeField] private float walkBobAmplitude = 0.035f;
+        [SerializeField] private float sprintBobFrequency = 14f;
+        [SerializeField] private float sprintBobAmplitude = 0.055f;
+        [SerializeField] private float bobSmoothSpeed = 10f;
+
+        [Header("FOV Dinâmico (Sprint)")]
+        [SerializeField] private bool enableSprintFov = true;
+        [SerializeField] private float sprintFovBoost = 7f;
+        [SerializeField] private float fovTransitionSpeed = 8f;
+
         private float yaw;
         private float pitch;
         private bool isShoulderMode;
@@ -31,12 +45,29 @@ namespace PrototipoMove.Camera
         private Vector3 currentOffset;
         private float inputLockTimer;
 
+        // Referências automáticas do Player e da Câmera
+        private CharacterController targetController;
+        private PlayerMovement targetMovement;
+        private UnityEngine.Camera cam;
+        private float baseFov;
+        private float bobTimer;
+        private Vector3 currentBobOffset;
+
         private void Start()
         {
             currentOffset = tpcOffset;
+            cam = GetComponent<UnityEngine.Camera>();
+
+            if (cam != null)
+            {
+                baseFov = cam.fieldOfView;
+            }
 
             if (target != null)
             {
+                targetController = target.GetComponent<CharacterController>();
+                targetMovement = target.GetComponent<PlayerMovement>();
+
                 yaw = target.eulerAngles.y;
                 pitch = Mathf.Clamp(initialPitch, minPitch, maxPitch);
                 ApplyCameraTransform();
@@ -60,6 +91,8 @@ namespace PrototipoMove.Camera
             HandleCursorToggle();
             HandleCameraMode();
             HandleMouseLook();
+            HandleCameraBob();
+            HandleSprintFov();
             ApplyCameraTransform();
         }
 
@@ -104,6 +137,54 @@ namespace PrototipoMove.Camera
             yaw += mouseDelta.x * mouseSensitivity;
             pitch -= mouseDelta.y * mouseSensitivity;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+        }
+
+        private void HandleCameraBob()
+        {
+            Vector3 targetBob = Vector3.zero;
+
+            if (enableCameraBob && targetController != null && targetController.isGrounded)
+            {
+                Vector3 horizontalVelocity = new Vector3(targetController.velocity.x, 0f, targetController.velocity.z);
+                bool isMoving = horizontalVelocity.sqrMagnitude > 0.1f;
+
+                if (isMoving)
+                {
+                    bool isSprinting = targetMovement != null && targetMovement.IsSprinting;
+                    float freq = isSprinting ? sprintBobFrequency : walkBobFrequency;
+                    float amp = isSprinting ? sprintBobAmplitude : walkBobAmplitude;
+
+                    bobTimer += Time.deltaTime * freq;
+
+                    // Onda vertical (passos) e leve balanço lateral (metade da frequência)
+                    float bobY = Mathf.Sin(bobTimer) * amp;
+                    float bobX = Mathf.Cos(bobTimer * 0.5f) * (amp * 0.5f);
+
+                    targetBob = new Vector3(bobX, bobY, 0f);
+                }
+                else
+                {
+                    bobTimer = 0f;
+                }
+            }
+            else
+            {
+                bobTimer = 0f;
+            }
+
+            float t = 1f - Mathf.Exp(-bobSmoothSpeed * Time.deltaTime);
+            currentBobOffset = Vector3.Lerp(currentBobOffset, targetBob, t);
+        }
+
+        private void HandleSprintFov()
+        {
+            if (!enableSprintFov || cam == null) return;
+
+            bool isSprinting = targetMovement != null && targetMovement.IsSprinting;
+            float targetFov = isSprinting ? baseFov + sprintFovBoost : baseFov;
+
+            float t = 1f - Mathf.Exp(-fovTransitionSpeed * Time.deltaTime);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, t);
         }
 
         private void ApplyCameraTransform()
@@ -164,7 +245,8 @@ namespace PrototipoMove.Camera
                 }
             }
 
-            transform.position = finalPosition;
+            // Aplica o balanço dos passos no espaço local da câmera
+            transform.position = finalPosition + (rotation * currentBobOffset);
             transform.rotation = rotation;
         }
 
