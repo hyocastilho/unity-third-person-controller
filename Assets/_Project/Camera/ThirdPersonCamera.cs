@@ -25,13 +25,14 @@ namespace PrototipoMove.Camera
         [SerializeField] private float minDistance = 0.75f; // Maior que o raio da cápsula (0.5) + Near (0.1)
         [SerializeField] private float tightSpaceLift = 0.6f; // Elevação extra quando espremida contra parede
 
-        [Header("Camera Bob (Passos)")]
-        [SerializeField] private bool enableCameraBob = true;
-        [SerializeField] private float walkBobFrequency = 10f;
-        [SerializeField] private float walkBobAmplitude = 0.035f;
-        [SerializeField] private float sprintBobFrequency = 14f;
-        [SerializeField] private float sprintBobAmplitude = 0.055f;
-        [SerializeField] private float bobSmoothSpeed = 10f;
+        [Header("Camera Bob (Apenas Sprint)")]
+        [SerializeField] private bool enableSprintBob = true;
+        [SerializeField] private float sprintBobFrequency = 6.5f;   // Frequência do ciclo esquerdo-direito
+        [SerializeField] private float sprintBobHorizontal = 0.09f; // Balanço lateral (esquerda/direita)
+        [SerializeField] private float sprintBobVertical = 0.045f;  // Impacto vertical dos passos
+        [SerializeField] private float sprintRollAngle = 1.2f;      // Leve inclinação da câmera (em graus)
+        [SerializeField, Range(0f, 1f)] private float shoulderBobMultiplier = 0.45f; // Mais suave no Shoulder
+        [SerializeField] private float bobSmoothSpeed = 8f;         // Suavidade ao iniciar e parar
 
         [Header("FOV Dinâmico (Sprint)")]
         [SerializeField] private bool enableSprintFov = true;
@@ -52,6 +53,7 @@ namespace PrototipoMove.Camera
         private float baseFov;
         private float bobTimer;
         private Vector3 currentBobOffset;
+        private float currentBobRoll;
 
         private void Start()
         {
@@ -142,25 +144,27 @@ namespace PrototipoMove.Camera
         private void HandleCameraBob()
         {
             Vector3 targetBob = Vector3.zero;
+            float targetRoll = 0f;
 
-            if (enableCameraBob && targetController != null && targetController.isGrounded)
+            if (enableSprintBob && targetController != null && targetController.isGrounded)
             {
                 Vector3 horizontalVelocity = new Vector3(targetController.velocity.x, 0f, targetController.velocity.z);
                 bool isMoving = horizontalVelocity.sqrMagnitude > 0.1f;
+                bool isSprinting = targetMovement != null && targetMovement.IsSprinting;
 
-                if (isMoving)
+                if (isMoving && isSprinting)
                 {
-                    bool isSprinting = targetMovement != null && targetMovement.IsSprinting;
-                    float freq = isSprinting ? sprintBobFrequency : walkBobFrequency;
-                    float amp = isSprinting ? sprintBobAmplitude : walkBobAmplitude;
+                    float modeMultiplier = isShoulderMode ? shoulderBobMultiplier : 1f;
 
-                    bobTimer += Time.deltaTime * freq;
+                    bobTimer += Time.deltaTime * sprintBobFrequency;
 
-                    // Onda vertical (passos) e leve balanço lateral (metade da frequência)
-                    float bobY = Mathf.Sin(bobTimer) * amp;
-                    float bobX = Mathf.Cos(bobTimer * 0.5f) * (amp * 0.5f);
+                    // Movimento em "8": 1 balanço lateral + inclinação para cada 2 impactos verticais
+                    float sway = Mathf.Sin(bobTimer);
+                    float bobX = sway * sprintBobHorizontal * modeMultiplier;
+                    float bobY = Mathf.Abs(Mathf.Cos(bobTimer)) * sprintBobVertical * modeMultiplier;
 
                     targetBob = new Vector3(bobX, bobY, 0f);
+                    targetRoll = -sway * sprintRollAngle * modeMultiplier;
                 }
                 else
                 {
@@ -174,6 +178,7 @@ namespace PrototipoMove.Camera
 
             float t = 1f - Mathf.Exp(-bobSmoothSpeed * Time.deltaTime);
             currentBobOffset = Vector3.Lerp(currentBobOffset, targetBob, t);
+            currentBobRoll = Mathf.Lerp(currentBobRoll, targetRoll, t);
         }
 
         private void HandleSprintFov()
@@ -189,7 +194,8 @@ namespace PrototipoMove.Camera
 
         private void ApplyCameraTransform()
         {
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+            Quaternion baseRotation = Quaternion.Euler(pitch, yaw, 0f);
+            Quaternion finalRotation = Quaternion.Euler(pitch, yaw, currentBobRoll);
 
             // 1. Proteção contra teto com 5cm de margem
             Vector3 safeOrigin = target.position;
@@ -210,7 +216,7 @@ namespace PrototipoMove.Camera
 
             // 2. Colisão da câmera com paredes
             Vector3 planarOffset = new Vector3(currentOffset.x, 0f, currentOffset.z);
-            Vector3 desiredPosition = finalPivot + rotation * planarOffset;
+            Vector3 desiredPosition = finalPivot + baseRotation * planarOffset;
 
             Vector3 direction = desiredPosition - finalPivot;
             float maxDistance = direction.magnitude;
@@ -224,13 +230,11 @@ namespace PrototipoMove.Camera
                 {
                     if (hit.distance < minDistance)
                     {
-                        // Espaço muito estreito: mantém na parede e sobe a câmera para não entrar na cápsula
                         float squeezeRatio = 1f - (hit.distance / minDistance);
                         float desiredLift = squeezeRatio * tightSpaceLift;
 
                         Vector3 basePos = finalPivot + normalizedDir * hit.distance;
 
-                        // Verifica se há teto acima antes de subir
                         if (Physics.SphereCast(basePos, cameraRadius, Vector3.up, out RaycastHit liftHit, desiredLift, collisionLayers, QueryTriggerInteraction.Ignore))
                         {
                             desiredLift = Mathf.Max(0f, liftHit.distance - 0.05f);
@@ -245,9 +249,9 @@ namespace PrototipoMove.Camera
                 }
             }
 
-            // Aplica o balanço dos passos no espaço local da câmera
-            transform.position = finalPosition + (rotation * currentBobOffset);
-            transform.rotation = rotation;
+            // Aplica o balanço dos passos no espaço local da câmera e a inclinação (Roll)
+            transform.position = finalPosition + (baseRotation * currentBobOffset);
+            transform.rotation = finalRotation;
         }
 
         private void SetCursorLock(bool locked)
