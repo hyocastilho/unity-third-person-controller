@@ -1,286 +1,322 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using PrototipoMove.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.Video;
 
-[RequireComponent(typeof(VideoPlayer))]
-public class IntroManager : MonoBehaviour
+namespace PrototipoMove.UI.Intro
 {
-    public enum IntroItemType
+    [RequireComponent(typeof(VideoPlayer))]
+    public class IntroManager : MonoBehaviour
     {
-        Video,
-        Image
-    }
-
-    [Serializable]
-    public struct IntroItem
-    {
-        public IntroItemType type;
-        public VideoClip videoClip;
-        public Sprite logoSprite;
-
-        [Tooltip("Usado apenas quando o tipo for Image.")]
-        [Min(0.1f)] public float imageDuration;
-    }
-
-    [Header("Referências de UI")]
-    [SerializeField] private RawImage videoDisplay;
-    [SerializeField] private Image logoDisplay;
-    [SerializeField] private Image fadeOverlay;
-
-    [Header("Sequência da Intro")]
-    [SerializeField] private List<IntroItem> introSequence = new List<IntroItem>();
-
-    [Header("Tempos de Transição (segundos)")]
-    [SerializeField, Min(0f)] private float fadeInDuration = 0.8f;
-    [SerializeField, Min(0f)] private float fadeOutDuration = 0.8f;
-    [SerializeField, Min(0f)] private float delayBetweenItems = 0.3f;
-
-    [Header("Estabilização e Failsafes")]
-    [SerializeField, Min(1)] private int requiredStableFrames = 5;
-    [SerializeField, Min(0.01f)] private float maxStableDeltaTime = 0.05f;
-    [SerializeField, Min(0.2f)] private float warmupTimeout = 1.5f;
-    [SerializeField, Min(1f)] private float videoPrepareTimeout = 5f;
-
-    [Header("Próxima Cena")]
-    [SerializeField] private string nextSceneName = "01_MainMenu";
-
-    private VideoPlayer _videoPlayer;
-    private bool _isVideoFinished;
-    private bool _hasVideoError;
-    private bool _isFirstFrameReady;
-
-    private void Awake()
-    {
-        _videoPlayer = GetComponent<VideoPlayer>();
-
-        if (videoDisplay != null)
-            videoDisplay.gameObject.SetActive(false);
-
-        if (logoDisplay != null)
+        public enum IntroItemType
         {
-            logoDisplay.preserveAspect = true;
-            logoDisplay.gameObject.SetActive(false);
+            Video,
+            Image
         }
 
-        if (fadeOverlay != null)
+        [Serializable]
+        public struct IntroItem
         {
-            fadeOverlay.gameObject.SetActive(true);
-            SetFadeAlpha(1f);
+            public IntroItemType type;
+            public VideoClip videoClip;
+            public Sprite logoSprite;
+
+            [Tooltip("Usado apenas quando o tipo for Image.")]
+            [Min(0.1f)] public float imageDuration;
         }
-    }
 
-    private void Start()
-    {
-        StartCoroutine(PlayIntroSequence());
-    }
+        [Header("Referências de UI")]
+        [SerializeField] private RawImage videoDisplay;
+        [SerializeField] private Image logoDisplay;
+        [SerializeField] private Image fadeOverlay;
 
-    private void OnDestroy()
-    {
-        CleanupVideoPlayer();
-    }
+        [Header("Sequência da Intro")]
+        [SerializeField] private List<IntroItem> introSequence = new List<IntroItem>();
 
-    private IEnumerator PlayIntroSequence()
-    {
-        yield return WaitForEngineStabilization();
+        [Header("Tempos de Transição (segundos)")]
+        [SerializeField, Min(0f)] private float fadeInDuration = 0.8f;
+        [SerializeField, Min(0f)] private float fadeOutDuration = 0.8f;
+        [SerializeField, Min(0f)] private float delayBetweenItems = 0.3f;
 
-        foreach (IntroItem item in introSequence)
+        [Header("Estabilização e Failsafes")]
+        [SerializeField, Min(1)] private int requiredStableFrames = 5;
+        [SerializeField, Min(0.01f)] private float maxStableDeltaTime = 0.05f;
+        [SerializeField, Min(0.2f)] private float warmupTimeout = 1.5f;
+        [SerializeField, Min(1f)] private float videoPrepareTimeout = 5f;
+
+        [Header("Próxima Cena")]
+        [SerializeField] private string nextSceneName = "01_MainMenu";
+
+        private VideoPlayer _videoPlayer;
+        private bool _isVideoFinished;
+        private bool _hasVideoError;
+        private bool _isFirstFrameReady;
+
+        private void Awake()
         {
-            if (item.type == IntroItemType.Video && item.videoClip != null)
+            _videoPlayer = GetComponent<VideoPlayer>();
+            _videoPlayer.playOnAwake = false;
+            _videoPlayer.renderMode = VideoRenderMode.APIOnly;
+
+            if (videoDisplay != null)
+                videoDisplay.gameObject.SetActive(false);
+
+            if (logoDisplay != null)
             {
-                yield return PlayVideoItem(item.videoClip);
-            }
-            else if (item.type == IntroItemType.Image && item.logoSprite != null)
-            {
-                yield return PlayImageItem(item.logoSprite, item.imageDuration);
+                logoDisplay.preserveAspect = true;
+                logoDisplay.gameObject.SetActive(false);
             }
 
-            if (delayBetweenItems > 0f)
-                yield return new WaitForSecondsRealtime(delayBetweenItems);
+            if (fadeOverlay != null)
+            {
+                fadeOverlay.gameObject.SetActive(true);
+                SetFadeAlpha(1f);
+            }
         }
 
-        LoadNextScene();
-    }
-
-    private IEnumerator WaitForEngineStabilization()
-    {
-        // Descarta o primeiro frame (onde ocorre o pico de inicialização da cena/Editor)
-        yield return null;
-
-        int consecutiveStableFrames = 0;
-        float elapsed = 0f;
-
-        while (consecutiveStableFrames < requiredStableFrames && elapsed < warmupTimeout)
+        private void Start()
         {
-            float dt = Time.unscaledDeltaTime;
-            elapsed += dt;
+            StartCoroutine(PlayIntroSequence());
+        }
 
-            if (dt <= maxStableDeltaTime)
-                consecutiveStableFrames++;
+        private void OnDestroy()
+        {
+            CleanupVideoPlayer();
+        }
+
+        private IEnumerator PlayIntroSequence()
+        {
+            yield return WaitForEngineStabilization();
+
+            foreach (IntroItem item in introSequence)
+            {
+                if (item.type == IntroItemType.Video && item.videoClip != null)
+                {
+                    yield return PlayVideoItem(item.videoClip);
+                }
+                else if (item.type == IntroItemType.Image && item.logoSprite != null)
+                {
+                    yield return PlayImageItem(item.logoSprite, item.imageDuration);
+                }
+
+                if (delayBetweenItems > 0f)
+                    yield return new WaitForSecondsRealtime(delayBetweenItems);
+            }
+
+            LoadNextScene();
+        }
+
+        private IEnumerator WaitForEngineStabilization()
+        {
+            // Descarta o primeiro frame (onde ocorre o pico de inicialização da cena/Editor)
+            yield return null;
+
+            int consecutiveStableFrames = 0;
+            float elapsed = 0f;
+
+            while (consecutiveStableFrames < requiredStableFrames && elapsed < warmupTimeout)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+
+                if (dt <= maxStableDeltaTime)
+                    consecutiveStableFrames++;
+                else
+                    consecutiveStableFrames = 0;
+
+                yield return null;
+            }
+        }
+
+        private IEnumerator PlayVideoItem(VideoClip clip)
+        {
+            _isVideoFinished = false;
+            _hasVideoError = false;
+            _isFirstFrameReady = false;
+
+            _videoPlayer.source = VideoSource.VideoClip;
+            _videoPlayer.clip = clip;
+
+            // Direct evita fila extra de DSP no Unity e ainda aceita controle de volume via SetDirectAudioVolume
+            if (clip.audioTrackCount > 0)
+            {
+                _videoPlayer.audioOutputMode = VideoAudioOutputMode.Direct;
+                _videoPlayer.controlledAudioTrackCount = 1;
+                _videoPlayer.EnableAudioTrack(0, true);
+            }
             else
-                consecutiveStableFrames = 0;
+            {
+                _videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
+            }
 
-            yield return null;
-        }
-    }
+            _videoPlayer.errorReceived += HandleVideoError;
+            _videoPlayer.loopPointReached += HandleVideoFinished;
 
-    private IEnumerator PlayVideoItem(VideoClip clip)
-    {
-        _isVideoFinished = false;
-        _hasVideoError = false;
-        _isFirstFrameReady = false;
+            _videoPlayer.Prepare();
 
-        _videoPlayer.clip = clip;
-        _videoPlayer.errorReceived += HandleVideoError;
-        _videoPlayer.loopPointReached += HandleVideoFinished;
+            float prepareElapsed = 0f;
+            while (!_videoPlayer.isPrepared && !_hasVideoError && prepareElapsed < videoPrepareTimeout)
+            {
+                prepareElapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
 
-        _videoPlayer.Prepare();
+            if (_hasVideoError || !_videoPlayer.isPrepared)
+            {
+                Debug.LogWarning($"[IntroManager] Falha ou timeout ao preparar o vídeo '{clip.name}'. Pulando item.");
+                CleanupVideoPlayer();
+                yield break;
+            }
 
-        float prepareElapsed = 0f;
-        while (!_videoPlayer.isPrepared && !_hasVideoError && prepareElapsed < videoPrepareTimeout)
-        {
-            prepareElapsed += Time.unscaledDeltaTime;
-            yield return null;
-        }
+            if (clip.audioTrackCount > 0)
+            {
+                float masterVolume = SettingsManager.Instance != null && SettingsManager.Instance.CurrentSettings != null
+                    ? SettingsManager.Instance.CurrentSettings.masterVolume
+                    : 1f;
 
-        if (_hasVideoError || !_videoPlayer.isPrepared)
-        {
-            Debug.LogWarning($"[IntroManager] Falha ou timeout ao preparar o vídeo '{clip.name}'. Pulando item.");
-            CleanupVideoPlayer();
-            yield break;
-        }
+                _videoPlayer.SetDirectAudioVolume(0, masterVolume);
+            }
 
-        // Ativa o callback apenas para confirmar a entrega real do frame 0 na GPU
-        _videoPlayer.sendFrameReadyEvents = true;
-        _videoPlayer.frameReady += HandleFirstFrameReady;
-        _videoPlayer.Play();
+            // Ativa o callback apenas para confirmar a entrega real do frame 0 na GPU
+            _videoPlayer.sendFrameReadyEvents = true;
+            _videoPlayer.frameReady += HandleFirstFrameReady;
+            _videoPlayer.Play();
 
-        float firstFrameElapsed = 0f;
-        while (!_isFirstFrameReady && !_hasVideoError && !_isVideoFinished && firstFrameElapsed < videoPrepareTimeout)
-        {
-            firstFrameElapsed += Time.unscaledDeltaTime;
-            yield return null;
-        }
+            float firstFrameElapsed = 0f;
+            while (!_isFirstFrameReady && !_hasVideoError && !_isVideoFinished && firstFrameElapsed < videoPrepareTimeout)
+            {
+                firstFrameElapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
 
-        // Desliga imediatamente para não gerar custo de CPU nos frames seguintes
-        _videoPlayer.frameReady -= HandleFirstFrameReady;
-        _videoPlayer.sendFrameReadyEvents = false;
-
-        if (_hasVideoError)
-        {
-            CleanupVideoPlayer();
-            yield break;
-        }
-
-        videoDisplay.texture = _videoPlayer.texture;
-        videoDisplay.gameObject.SetActive(true);
-
-        yield return Fade(1f, 0f, fadeInDuration);
-
-        while (!_isVideoFinished && !_hasVideoError)
-            yield return null;
-
-        yield return Fade(0f, 1f, fadeOutDuration);
-
-        CleanupVideoPlayer();
-    }
-
-    private IEnumerator PlayImageItem(Sprite sprite, float duration)
-    {
-        logoDisplay.sprite = sprite;
-        logoDisplay.preserveAspect = true;
-        logoDisplay.gameObject.SetActive(true);
-
-        yield return Fade(1f, 0f, fadeInDuration);
-        yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, duration));
-        yield return Fade(0f, 1f, fadeOutDuration);
-
-        logoDisplay.gameObject.SetActive(false);
-        logoDisplay.sprite = null;
-    }
-
-    private IEnumerator Fade(float startAlpha, float endAlpha, float duration)
-    {
-        if (fadeOverlay == null)
-            yield break;
-
-        if (duration <= 0f)
-        {
-            SetFadeAlpha(endAlpha);
-            yield break;
-        }
-
-        float elapsed = 0f;
-        SetFadeAlpha(startAlpha);
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            SetFadeAlpha(Mathf.Lerp(startAlpha, endAlpha, t));
-            yield return null;
-        }
-
-        SetFadeAlpha(endAlpha);
-    }
-
-    private void HandleFirstFrameReady(VideoPlayer source, long frameIdx)
-    {
-        _isFirstFrameReady = true;
-    }
-
-    private void HandleVideoFinished(VideoPlayer source)
-    {
-        _isVideoFinished = true;
-    }
-
-    private void HandleVideoError(VideoPlayer source, string message)
-    {
-        _hasVideoError = true;
-        Debug.LogError($"[IntroManager] Erro no VideoPlayer: {message}");
-    }
-
-    private void CleanupVideoPlayer()
-    {
-        if (_videoPlayer != null)
-        {
+            // Desliga imediatamente para não gerar custo de CPU nos frames seguintes
             _videoPlayer.frameReady -= HandleFirstFrameReady;
-            _videoPlayer.loopPointReached -= HandleVideoFinished;
-            _videoPlayer.errorReceived -= HandleVideoError;
             _videoPlayer.sendFrameReadyEvents = false;
 
-            if (_videoPlayer.isPlaying)
-                _videoPlayer.Stop();
+            if (_hasVideoError || _videoPlayer.texture == null)
+            {
+                Debug.LogWarning($"[IntroManager] Vídeo '{clip.name}' não entregou textura válida na GPU. Pulando item.");
+                CleanupVideoPlayer();
+                yield break;
+            }
 
-            _videoPlayer.clip = null;
+            videoDisplay.texture = _videoPlayer.texture;
+            videoDisplay.gameObject.SetActive(true);
+
+            yield return Fade(1f, 0f, fadeInDuration);
+
+            // Failsafe: evita tela preta infinita caso o decodificador trave no meio do vídeo
+            float maxPlaybackDuration = (float)clip.length + 3f;
+            float playbackElapsed = 0f;
+            while (!_isVideoFinished && !_hasVideoError && playbackElapsed < maxPlaybackDuration)
+            {
+                playbackElapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            yield return Fade(0f, 1f, fadeOutDuration);
+
+            CleanupVideoPlayer();
         }
 
-        if (videoDisplay != null)
+        private IEnumerator PlayImageItem(Sprite sprite, float duration)
         {
-            videoDisplay.gameObject.SetActive(false);
-            videoDisplay.texture = null;
-        }
-    }
+            logoDisplay.sprite = sprite;
+            logoDisplay.preserveAspect = true;
+            logoDisplay.gameObject.SetActive(true);
 
-    private void SetFadeAlpha(float alpha)
-    {
-        Color color = fadeOverlay.color;
-        color.a = alpha;
-        fadeOverlay.color = color;
-    }
+            yield return Fade(1f, 0f, fadeInDuration);
+            yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, duration));
+            yield return Fade(0f, 1f, fadeOutDuration);
 
-    private void LoadNextScene()
-    {
-        if (Application.CanStreamedLevelBeLoaded(nextSceneName))
-        {
-            SceneManager.LoadScene(nextSceneName, LoadSceneMode.Single);
+            logoDisplay.gameObject.SetActive(false);
+            logoDisplay.sprite = null;
         }
-        else
+
+        private IEnumerator Fade(float startAlpha, float endAlpha, float duration)
         {
-            Debug.LogWarning($"[IntroManager] Sequência finalizada, mas a cena '{nextSceneName}' ainda não está nos Build Settings.");
+            if (fadeOverlay == null)
+                yield break;
+
+            if (duration <= 0f)
+            {
+                SetFadeAlpha(endAlpha);
+                yield break;
+            }
+
+            float elapsed = 0f;
+            SetFadeAlpha(startAlpha);
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                SetFadeAlpha(Mathf.Lerp(startAlpha, endAlpha, t));
+                yield return null;
+            }
+
+            SetFadeAlpha(endAlpha);
+        }
+
+        private void HandleFirstFrameReady(VideoPlayer source, long frameIdx)
+        {
+            _isFirstFrameReady = true;
+        }
+
+        private void HandleVideoFinished(VideoPlayer source)
+        {
+            _isVideoFinished = true;
+        }
+
+        private void HandleVideoError(VideoPlayer source, string message)
+        {
+            _hasVideoError = true;
+            Debug.LogError($"[IntroManager] Erro no VideoPlayer: {message}");
+        }
+
+        private void CleanupVideoPlayer()
+        {
+            if (_videoPlayer != null)
+            {
+                _videoPlayer.frameReady -= HandleFirstFrameReady;
+                _videoPlayer.loopPointReached -= HandleVideoFinished;
+                _videoPlayer.errorReceived -= HandleVideoError;
+                _videoPlayer.sendFrameReadyEvents = false;
+
+                if (_videoPlayer.isPlaying)
+                    _videoPlayer.Stop();
+
+                _videoPlayer.clip = null;
+            }
+
+            if (videoDisplay != null)
+            {
+                videoDisplay.gameObject.SetActive(false);
+                videoDisplay.texture = null;
+            }
+        }
+
+        private void SetFadeAlpha(float alpha)
+        {
+            Color color = fadeOverlay.color;
+            color.a = alpha;
+            fadeOverlay.color = color;
+        }
+
+        private void LoadNextScene()
+        {
+            if (Application.CanStreamedLevelBeLoaded(nextSceneName))
+            {
+                SceneManager.LoadScene(nextSceneName, LoadSceneMode.Single);
+            }
+            else
+            {
+                Debug.LogWarning($"[IntroManager] Sequência finalizada, mas a cena '{nextSceneName}' ainda não está nos Build Settings.");
+            }
         }
     }
 }

@@ -3,121 +3,124 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class MainMenuController : MonoBehaviour
+namespace PrototipoMove.UI.MainMenu
 {
-    [Header("Referências de UI")]
-    [SerializeField] private Image fadeOverlay;
-    [SerializeField] private CanvasGroup menuCanvasGroup;
-
-    [Header("Botões Principais")]
-    [SerializeField] private Button playButton;
-    [SerializeField] private Button optionsButton;
-    [SerializeField] private Button creditsButton;
-    [SerializeField] private Button quitButton;
-
-    [Header("Navegação Inicial")]
-    [SerializeField] private GameObject firstSelectedButton;
-
-    [Header("Transição de Entrada (segundos)")]
-    [SerializeField, Min(0f)] private float fadeInDuration = 0.7f;
-
-    private void Awake()
+    public class MainMenuController : MonoBehaviour
     {
-        // Garante cursor visível e destravado ao entrar no menu (padrão para jogos 3D)
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        [Header("Referências de UI")]
+        [SerializeField] private Image fadeOverlay;
+        [SerializeField] private CanvasGroup menuCanvasGroup;
 
-        if (menuCanvasGroup != null)
+        [Header("Botões Principais")]
+        [SerializeField] private Button playButton;
+        [SerializeField] private Button optionsButton;
+        [SerializeField] private Button creditsButton;
+        [SerializeField] private Button quitButton;
+
+        [Header("Navegação Inicial")]
+        [SerializeField] private GameObject firstSelectedButton;
+
+        [Header("Transição de Entrada (segundos)")]
+        [SerializeField, Min(0f)] private float fadeInDuration = 0.7f;
+
+        private void Awake()
         {
-            menuCanvasGroup.interactable = false;
-            menuCanvasGroup.blocksRaycasts = false;
-        }
+            // Garante cursor visível e destravado ao entrar no menu (padrão para jogos 3D)
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
 
-        if (fadeOverlay != null)
-        {
-            fadeOverlay.gameObject.SetActive(true);
-            SetFadeAlpha(1f);
-        }
-    }
-
-    private void OnEnable()
-    {
-        if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
-        if (optionsButton != null) optionsButton.onClick.AddListener(OnOptionsClicked);
-        if (creditsButton != null) creditsButton.onClick.AddListener(OnCreditsClicked);
-        if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
-    }
-
-    private void OnDisable()
-    {
-        if (playButton != null) playButton.onClick.RemoveListener(OnPlayClicked);
-        if (optionsButton != null) optionsButton.onClick.RemoveListener(OnOptionsClicked);
-        if (creditsButton != null) creditsButton.onClick.RemoveListener(OnCreditsClicked);
-        if (quitButton != null) quitButton.onClick.RemoveListener(OnQuitClicked);
-    }
-
-    private void Start()
-    {
-        StartCoroutine(InitializeMenuRoutine());
-    }
-
-    private IEnumerator InitializeMenuRoutine()
-    {
-        if (fadeOverlay != null && fadeInDuration > 0f)
-        {
-            float elapsed = 0f;
-            while (elapsed < fadeInDuration)
+            if (menuCanvasGroup != null)
             {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / fadeInDuration);
-                SetFadeAlpha(Mathf.Lerp(1f, 0f, t));
-                yield return null;
+                menuCanvasGroup.interactable = false;
+                menuCanvasGroup.blocksRaycasts = false;
+            }
+
+            if (fadeOverlay != null)
+            {
+                fadeOverlay.gameObject.SetActive(true);
+                SetFadeAlpha(1f);
             }
         }
 
-        if (fadeOverlay != null)
+        private void OnEnable()
         {
-            SetFadeAlpha(0f);
-            // Desativa o objeto após zerar o alpha para eliminar overdraw transparente na GPU
-            fadeOverlay.gameObject.SetActive(false);
+            if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
+            if (optionsButton != null) optionsButton.onClick.AddListener(OnOptionsClicked);
+            if (creditsButton != null) creditsButton.onClick.AddListener(OnCreditsClicked);
+            if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
         }
 
-        if (menuCanvasGroup != null)
+        private void OnDisable()
         {
-            menuCanvasGroup.interactable = true;
-            menuCanvasGroup.blocksRaycasts = true;
+            if (playButton != null) playButton.onClick.RemoveListener(OnPlayClicked);
+            if (optionsButton != null) optionsButton.onClick.RemoveListener(OnOptionsClicked);
+            if (creditsButton != null) creditsButton.onClick.RemoveListener(OnCreditsClicked);
+            if (quitButton != null) quitButton.onClick.RemoveListener(OnQuitClicked);
         }
 
-        if (firstSelectedButton != null && EventSystem.current != null)
+        private void Start()
         {
-            EventSystem.current.SetSelectedGameObject(firstSelectedButton);
+            StartCoroutine(InitializeMenuRoutine());
         }
-    }
 
-    private void OnPlayClicked()
-    {
-        Debug.Log("[MainMenuController] Botão 'JOGAR' clicado (conexão de cena reservada para a v6).");
-    }
+        private IEnumerator InitializeMenuRoutine()
+        {
+            if (fadeOverlay != null && fadeInDuration > 0f)
+            {
+                float elapsed = 0f;
+                while (elapsed < fadeInDuration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(elapsed / fadeInDuration);
+                    SetFadeAlpha(Mathf.Lerp(1f, 0f, t));
+                    yield return null;
+                }
+            }
 
-    private void OnOptionsClicked()
-    {
-        Debug.Log("[MainMenuController] Botão 'OPÇÕES' clicado (painel reservado para a v5).");
-    }
+            if (fadeOverlay != null)
+            {
+                SetFadeAlpha(0f);
+                // Desativa o objeto após zerar o alpha para eliminar overdraw transparente na GPU
+                fadeOverlay.gameObject.SetActive(false);
+            }
 
-    private void OnCreditsClicked()
-    {
-        Debug.Log("[MainMenuController] Botão 'CRÉDITOS' clicado (painel reservado para a v5).");
-    }
+            if (menuCanvasGroup != null)
+            {
+                menuCanvasGroup.interactable = true;
+                menuCanvasGroup.blocksRaycasts = true;
+            }
 
-    private void OnQuitClicked()
-    {
-        Debug.Log("[MainMenuController] Botão 'SAIR' clicado (encerramento reservado para a v5).");
-    }
+            if (firstSelectedButton != null && EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(firstSelectedButton);
+            }
+        }
 
-    private void SetFadeAlpha(float alpha)
-    {
-        Color color = fadeOverlay.color;
-        color.a = alpha;
-        fadeOverlay.color = color;
+        private void OnPlayClicked()
+        {
+            Debug.Log("[MainMenuController] Botão 'JOGAR' clicado (conexão de cena reservada para a v6).");
+        }
+
+        private void OnOptionsClicked()
+        {
+            Debug.Log("[MainMenuController] Botão 'OPÇÕES' clicado (painel reservado para a v5).");
+        }
+
+        private void OnCreditsClicked()
+        {
+            Debug.Log("[MainMenuController] Botão 'CRÉDITOS' clicado (painel reservado para a v5).");
+        }
+
+        private void OnQuitClicked()
+        {
+            Debug.Log("[MainMenuController] Botão 'SAIR' clicado (encerramento reservado para a v5).");
+        }
+
+        private void SetFadeAlpha(float alpha)
+        {
+            Color color = fadeOverlay.color;
+            color.a = alpha;
+            fadeOverlay.color = color;
+        }
     }
 }

@@ -8,20 +8,18 @@ namespace PrototipoMove.Core
 
         [Header("Configuração de FPS")]
         [SerializeField] private bool useVSync = false;
-        [SerializeField] private int targetFPS = 60; // Use -1 para ilimitado
+        [SerializeField] private int targetFPS = 60; // Valores padrão controlados pelo GameSettingsConfig (30 ou 60)
 
-        private void Awake()
+        public void Initialize()
         {
-            // Padrão Singleton: garante que só exista um _Core vivo no jogo
-            if (Instance != null && Instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            ApplyFrameRateSettings();
+        }
 
+        public void SetFrameRateSettings(bool enableVSync, int fps)
+        {
+            useVSync = enableVSync;
+            targetFPS = fps;
             ApplyFrameRateSettings();
         }
 
