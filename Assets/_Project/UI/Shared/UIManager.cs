@@ -142,7 +142,8 @@ namespace PrototipoMove.UI
             Action onConfirm,
             Action onCancel = null,
             bool focusCancelByDefault = true,
-            bool closeOnConfirm = true)
+            bool closeOnConfirm = true,
+            bool closeOnCancel = true)
         {
             if (_isTransitioningScreen)
                 return null;
@@ -171,11 +172,14 @@ namespace PrototipoMove.UI
                 },
                 onCancel: () =>
                 {
-                    CompletePopFromStack(modal);
+                    if (closeOnCancel)
+                        CompletePopFromStack(modal);
+
                     onCancel?.Invoke();
                 },
                 focusCancelByDefault: focusCancelByDefault,
-                closeOnConfirm: closeOnConfirm);
+                closeOnConfirm: closeOnConfirm,
+                closeOnCancel: closeOnCancel);
 
             return modal;
         }

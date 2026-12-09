@@ -28,6 +28,7 @@ namespace PrototipoMove.UI
         private Action _onConfirm;
         private Action _onCancel;
         private bool _closeOnConfirm = true;
+        private bool _closeOnCancel = true;
         private bool _isTransitioning;
         private Coroutine _cardAnimCoroutine;
 
@@ -65,7 +66,8 @@ namespace PrototipoMove.UI
             Action onConfirm,
             Action onCancel = null,
             bool focusCancelByDefault = true,
-            bool closeOnConfirm = true)
+            bool closeOnConfirm = true,
+            bool closeOnCancel = true)
         {
             if (IsOpen)
                 return;
@@ -75,6 +77,7 @@ namespace PrototipoMove.UI
             _onConfirm = onConfirm;
             _onCancel = onCancel;
             _closeOnConfirm = closeOnConfirm;
+            _closeOnCancel = closeOnCancel;
             IsOpen = true;
             _isTransitioning = false;
 
@@ -161,6 +164,16 @@ namespace PrototipoMove.UI
 
         private void HandleConfirmClicked()
         {
+            ResolveModalAction(_onConfirm, _closeOnConfirm);
+        }
+
+        private void HandleCancelClicked()
+        {
+            ResolveModalAction(_onCancel, _closeOnCancel);
+        }
+
+        private void ResolveModalAction(Action callback, bool shouldClose)
+        {
             if (!IsOpen || _isTransitioning)
                 return;
 
@@ -168,11 +181,10 @@ namespace PrototipoMove.UI
             _isTransitioning = true;
             IsOpen = false;
 
-            Action callback = _onConfirm;
             _onConfirm = null;
             _onCancel = null;
 
-            if (_closeOnConfirm)
+            if (shouldClose)
             {
                 StartCardScaleAnimation(1f, closedCardScale);
                 Panel.Hide(() =>
@@ -187,27 +199,6 @@ namespace PrototipoMove.UI
                 _isTransitioning = false;
                 callback?.Invoke();
             }
-        }
-
-        private void HandleCancelClicked()
-        {
-            if (!IsOpen || _isTransitioning)
-                return;
-
-            EnsurePanel();
-            _isTransitioning = true;
-            IsOpen = false;
-
-            Action callback = _onCancel;
-            _onConfirm = null;
-            _onCancel = null;
-
-            StartCardScaleAnimation(1f, closedCardScale);
-            Panel.Hide(() =>
-            {
-                _isTransitioning = false;
-                callback?.Invoke();
-            });
         }
 
         private void StartCardScaleAnimation(float fromScale, float toScale)
