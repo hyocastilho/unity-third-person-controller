@@ -79,6 +79,7 @@ namespace PrototipoMove.Core
 
                 case GameState.MainMenu:
                 case GameState.Paused:
+                case GameState.GameOver:
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;
                     break;

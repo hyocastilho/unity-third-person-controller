@@ -1,4 +1,5 @@
 using System;
+using PrototipoMove.Core;
 using UnityEngine;
 
 namespace PrototipoMove.Player
@@ -7,7 +8,7 @@ namespace PrototipoMove.Player
     /// Model de vida (HP) e armadura (escudo absorvente) do Player, desacoplado da UI por eventos.
     /// Compatível com Enter Play Mode Options (Domain Reload desativado).
     /// </summary>
-    public class PlayerVitals : MonoBehaviour
+    public class PlayerVitals : MonoBehaviour, IDamageable
     {
         private const int FallbackMaxHealth = 100;
         private const int FallbackMaxArmor = 25;

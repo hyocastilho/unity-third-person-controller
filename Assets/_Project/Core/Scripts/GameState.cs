@@ -7,6 +7,7 @@ namespace PrototipoMove.Core
         Gameplay,
         Cutscene,
         Paused,
-        Loading
+        Loading,
+        GameOver
     }
 }

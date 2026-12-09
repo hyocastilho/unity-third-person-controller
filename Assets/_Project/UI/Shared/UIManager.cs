@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using PrototipoMove.Core;
+using PrototipoMove.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -20,12 +22,17 @@ namespace PrototipoMove.UI
         [Header("Camada Fixa de Gameplay (HUD)")]
         [SerializeField] private PlayerHUDController playerHudPrefab;
 
+        [Header("Tela de Morte (Game Over)")]
+        [SerializeField, Min(0f)] private float deathScreenDelay = 1.6f;
+
         private readonly Dictionary<Type, UIScreen> _screenPool = new Dictionary<Type, UIScreen>();
         private readonly Stack<UIScreen> _screenStack = new Stack<UIScreen>();
 
         private GameStateManager _gameState;
         private InputManager _inputManager;
         private PlayerHUDController _playerHudInstance;
+        private PlayerVitals _observedPlayer;
+        private Coroutine _deathScreenCoroutine;
         private int _lastActionFrame = -1;
         private bool _isTransitioningScreen;
         private bool _isInitialized;
@@ -52,16 +59,22 @@ namespace PrototipoMove.UI
             if (_gameState != null)
                 _gameState.OnStateChanged += HandleGameStateChanged;
 
+            PlayerVitals.OnActivePlayerChanged += HandleActivePlayerChanged;
             SceneManager.sceneLoaded += HandleSceneLoaded;
 
             PrewarmScreens();
             InitializePlayerHud();
+            BindObservedPlayer(PlayerVitals.Active);
             EnsureSingleEventSystem();
             _isInitialized = true;
         }
 
         private void OnDestroy()
         {
+            StopDeathScreenCoroutine();
+            UnbindObservedPlayer();
+            PlayerVitals.OnActivePlayerChanged -= HandleActivePlayerChanged;
+
             if (_inputManager != null)
             {
                 _inputManager.OnPausePerformed -= HandlePauseInput;
@@ -327,8 +340,73 @@ namespace PrototipoMove.UI
 
         private void HandleGameStateChanged(GameState previous, GameState current)
         {
-            if (current != GameState.Paused && _screenStack.Count > 0)
+            if (current != GameState.GameOver)
+                StopDeathScreenCoroutine();
+
+            if (current != GameState.Paused && current != GameState.GameOver && _screenStack.Count > 0)
                 PopAllImmediate();
+        }
+
+        private void HandleActivePlayerChanged(PlayerVitals activePlayer)
+        {
+            BindObservedPlayer(activePlayer);
+        }
+
+        private void BindObservedPlayer(PlayerVitals nextPlayer)
+        {
+            if (_observedPlayer == nextPlayer)
+                return;
+
+            UnbindObservedPlayer();
+
+            if (nextPlayer != null)
+            {
+                _observedPlayer = nextPlayer;
+                _observedPlayer.OnDied += HandleObservedPlayerDied;
+            }
+        }
+
+        private void UnbindObservedPlayer()
+        {
+            if (!ReferenceEquals(_observedPlayer, null))
+            {
+                _observedPlayer.OnDied -= HandleObservedPlayerDied;
+            }
+
+            _observedPlayer = null;
+        }
+
+        private void HandleObservedPlayerDied()
+        {
+            if (_gameState == null || _gameState.CurrentState != GameState.Gameplay)
+                return;
+
+            _gameState.SetState(GameState.GameOver);
+            StopDeathScreenCoroutine();
+            _deathScreenCoroutine = StartCoroutine(ShowGameOverRoutine());
+        }
+
+        private IEnumerator ShowGameOverRoutine()
+        {
+            if (deathScreenDelay > 0f)
+                yield return new WaitForSecondsRealtime(deathScreenDelay);
+
+            _deathScreenCoroutine = null;
+
+            if (_gameState != null && _gameState.CurrentState == GameState.GameOver)
+            {
+                _isTransitioningScreen = false;
+                Push<GameOverScreenController>();
+            }
+        }
+
+        private void StopDeathScreenCoroutine()
+        {
+            if (_deathScreenCoroutine != null)
+            {
+                StopCoroutine(_deathScreenCoroutine);
+                _deathScreenCoroutine = null;
+            }
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)

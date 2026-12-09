@@ -26,6 +26,12 @@ ANTES de criar, editar, mover ou deletar qualquer arquivo, incluindo `.cs`, `.un
 
 A verificação deve acontecer imediatamente antes de cada operação de escrita, não apenas no início da conversa.
 
+### Exceção Controlada — Correções na Mesma Tarefa em Aberto
+
+- A trava de commit de checkpoint continua obrigatória antes de iniciar qualquer **nova tarefa, feature ou refatoração** quando houver arquivos pendentes de etapas anteriores.
+- **Exceção permitida:** quando o usuário testar em Play Mode a **mesma tarefa ainda não commitada** e reportar bugs, warnings no Console ou ajustes pontuais dessa entrega, o agente está autorizado a corrigir diretamente os arquivos pertencentes àquela tarefa antes do commit final, evitando commitar código com erros ou warnings.
+- Mesmo dentro dessa exceção: executar `git status --short` antes e depois das edições, manter o escopo estritamente limitado à correção aprovada e nunca executar comandos destrutivos do Git.
+
 Regras adicionais:
 
 - Nunca execute `git reset --hard`, `git clean -fd`, `git checkout -- .` ou comandos equivalentes destrutivos sem autorização explícita.

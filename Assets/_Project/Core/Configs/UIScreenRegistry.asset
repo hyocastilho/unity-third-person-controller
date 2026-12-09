@@ -21,3 +21,7 @@ MonoBehaviour:
     prewarmOnBoot: 1
     overrideSortingOrder: 1
     sortingOrder: 200
+  - prefab: {fileID: 6658247031174888237, guid: 6353fbf38ceece44bbe51d78b0dc9ec6, type: 3}
+    prewarmOnBoot: 1
+    overrideSortingOrder: 1
+    sortingOrder: 150

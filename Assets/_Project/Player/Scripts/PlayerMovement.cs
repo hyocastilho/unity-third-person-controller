@@ -24,6 +24,7 @@ namespace PrototipoMove.Player
         [SerializeField, Min(0f)] private float jumpBufferTime = 0.12f;
 
         private CharacterController controller;
+        private PlayerVitals vitals;
         private Vector3 currentHorizontalVelocity;
         private Vector3 verticalVelocity;
         private InputManager inputManager;
@@ -39,6 +40,7 @@ namespace PrototipoMove.Player
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            vitals = GetComponent<PlayerVitals>();
         }
 
         private void OnEnable()
@@ -62,7 +64,28 @@ namespace PrototipoMove.Player
 
         private void Update()
         {
-            if (Time.deltaTime <= 0f || (gameStateManager != null && gameStateManager.CurrentState != GameState.Gameplay))
+            if (Time.deltaTime <= 0f)
+                return;
+
+            if (vitals != null && vitals.IsDead)
+            {
+                currentHorizontalVelocity = Vector3.zero;
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
+                IsAirborneFromJump = false;
+                IsSprinting = false;
+
+                if (!controller.isGrounded)
+                {
+                    float gravityMagnitude = Mathf.Abs(gravity);
+                    verticalVelocity.y -= gravityMagnitude * Time.deltaTime;
+                    controller.Move(verticalVelocity * Time.deltaTime);
+                }
+
+                return;
+            }
+
+            if (gameStateManager != null && gameStateManager.CurrentState != GameState.Gameplay)
             {
                 jumpBufferTimer = 0f;
                 IsSprinting = false;

@@ -101,6 +101,7 @@ namespace PrototipoMove.Core
 
                 case GameState.MainMenu:
                 case GameState.Paused:
+                case GameState.GameOver:
                     _playerMap?.Disable();
                     _uiMap?.Enable();
                     break;
