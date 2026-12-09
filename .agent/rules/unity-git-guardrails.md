@@ -313,6 +313,13 @@ Se não conseguir executar um teste, informe explicitamente.
 
 Nunca declare que algo está funcionando apenas porque o código parece correto.
 
+### Regra de Execução de Play Mode
+
+- **NUNCA entre em Play Mode** (`editor.playmode start` ou equivalente) para validar ou testar alterações.
+- O agente é responsável apenas por garantir que todas as alterações foram aplicadas corretamente e revisadas (compilação, warnings, erros no Console, referências serializadas no Inspector/Prefab e revisão estática de código).
+- Toda validação e teste em **Play Mode** fica exclusivamente sob responsabilidade do usuário.
+- Ao concluir uma tarefa, informe o que foi verificado estaticamente/no Console e deixe explícito que o comportamento em Play Mode aguarda o teste do usuário.
+
 # 11. PADRÃO DE COMUNICAÇÃO E RELATÓRIOS
 
 Seja técnico, direto e preciso.
