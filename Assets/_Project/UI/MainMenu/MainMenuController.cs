@@ -1,4 +1,5 @@
 using System.Collections;
+using PrototipoMove.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -9,7 +10,10 @@ namespace PrototipoMove.UI.MainMenu
     {
         [Header("Referências de UI")]
         [SerializeField] private Image fadeOverlay;
-        [SerializeField] private CanvasGroup menuCanvasGroup;
+        [SerializeField] private UIPanel mainMenuPanel;
+
+        [Header("Modais")]
+        [SerializeField] private ConfirmationModal confirmationModal;
 
         [Header("Botões Principais")]
         [SerializeField] private Button playButton;
@@ -20,8 +24,17 @@ namespace PrototipoMove.UI.MainMenu
         [Header("Navegação Inicial")]
         [SerializeField] private GameObject firstSelectedButton;
 
-        [Header("Transição de Entrada (segundos)")]
+        [Header("Transições (segundos)")]
         [SerializeField, Min(0f)] private float fadeInDuration = 0.7f;
+        [SerializeField, Min(0f)] private float quitFadeOutDuration = 0.35f;
+
+        [Header("Textos do Modal de Saída")]
+        [SerializeField] private string quitModalTitle = "SAIR DO JOGO";
+        [SerializeField] private string quitModalMessage = "Deseja realmente encerrar o jogo?";
+        [SerializeField] private string quitConfirmLabel = "SAIR";
+        [SerializeField] private string quitCancelLabel = "CANCELAR";
+
+        private bool _isQuitting;
 
         private void Awake()
         {
@@ -29,10 +42,14 @@ namespace PrototipoMove.UI.MainMenu
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            if (menuCanvasGroup != null)
+            if (quitButton != null && !GameCore.CanQuitApplication)
             {
-                menuCanvasGroup.interactable = false;
-                menuCanvasGroup.blocksRaycasts = false;
+                quitButton.gameObject.SetActive(false);
+            }
+
+            if (mainMenuPanel != null)
+            {
+                mainMenuPanel.SetInteractable(false);
             }
 
             if (fadeOverlay != null)
@@ -84,10 +101,9 @@ namespace PrototipoMove.UI.MainMenu
                 fadeOverlay.gameObject.SetActive(false);
             }
 
-            if (menuCanvasGroup != null)
+            if (mainMenuPanel != null)
             {
-                menuCanvasGroup.interactable = true;
-                menuCanvasGroup.blocksRaycasts = true;
+                mainMenuPanel.SetInteractable(true);
             }
 
             if (firstSelectedButton != null && EventSystem.current != null)
@@ -113,7 +129,78 @@ namespace PrototipoMove.UI.MainMenu
 
         private void OnQuitClicked()
         {
-            Debug.Log("[MainMenuController] Botão 'SAIR' clicado (encerramento reservado para a v5).");
+            if (_isQuitting)
+                return;
+
+            if (confirmationModal == null)
+            {
+                Debug.LogWarning("[MainMenuController] ConfirmationModal não atribuído no Inspector. Encerrando diretamente.");
+                _isQuitting = true;
+                StartCoroutine(QuitApplicationRoutine());
+                return;
+            }
+
+            if (mainMenuPanel != null)
+                mainMenuPanel.SetInteractable(false);
+
+            confirmationModal.Show(
+                quitModalTitle,
+                quitModalMessage,
+                quitConfirmLabel,
+                quitCancelLabel,
+                HandleQuitConfirmed,
+                HandleQuitCancelled,
+                focusCancelByDefault: true,
+                closeOnConfirm: false);
+        }
+
+        private void HandleQuitCancelled()
+        {
+            if (mainMenuPanel != null)
+                mainMenuPanel.SetInteractable(true);
+
+            if (quitButton != null && EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+                EventSystem.current.SetSelectedGameObject(quitButton.gameObject);
+            }
+        }
+
+        private void HandleQuitConfirmed()
+        {
+            if (_isQuitting)
+                return;
+
+            _isQuitting = true;
+            StartCoroutine(QuitApplicationRoutine());
+        }
+
+        private IEnumerator QuitApplicationRoutine()
+        {
+            if (mainMenuPanel != null)
+                mainMenuPanel.SetInteractable(false);
+
+            if (fadeOverlay != null)
+            {
+                fadeOverlay.gameObject.SetActive(true);
+                SetFadeAlpha(0f);
+
+                if (quitFadeOutDuration > 0f)
+                {
+                    float elapsed = 0f;
+                    while (elapsed < quitFadeOutDuration)
+                    {
+                        elapsed += Time.unscaledDeltaTime;
+                        float t = Mathf.Clamp01(elapsed / quitFadeOutDuration);
+                        SetFadeAlpha(Mathf.Lerp(0f, 1f, t));
+                        yield return null;
+                    }
+                }
+
+                SetFadeAlpha(1f);
+            }
+
+            GameCore.RequestQuit();
         }
 
         private void SetFadeAlpha(float alpha)

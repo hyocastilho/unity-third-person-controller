@@ -980,6 +980,119 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1001 &685095081
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1886399196}
+    m_Modifications:
+    - target: {fileID: 573688722467560433, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_Name
+      value: ConfirmationModal
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+--- !u!224 &685095082 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7529685766600249405, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+  m_PrefabInstance: {fileID: 685095081}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &685095083 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 120356372058190418, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+  m_PrefabInstance: {fileID: 685095081}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6c9898ef6039394ba0a1aaf763eb809, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.UI.ConfirmationModal
 --- !u!1 &686321553
 GameObject:
   m_ObjectHideFlags: 0
@@ -1828,7 +1941,7 @@ MonoBehaviour:
   m_ScrollWheelAction: {fileID: 6240969308177333660, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
   m_TrackedDevicePositionAction: {fileID: 6564999863303420839, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
   m_TrackedDeviceOrientationAction: {fileID: 7970375526676320489, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
-  m_DeselectOnBackgroundClick: 1
+  m_DeselectOnBackgroundClick: 0
   m_PointerBehavior: 0
   m_CursorLockBehavior: 0
   m_ScrollDeltaPerTick: 6
@@ -2190,13 +2303,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   fadeOverlay: {fileID: 1885153105}
-  menuCanvasGroup: {fileID: 1655148227}
+  mainMenuPanel: {fileID: 1655148230}
+  confirmationModal: {fileID: 685095083}
   playButton: {fileID: 1242415570}
   optionsButton: {fileID: 1277164112}
   creditsButton: {fileID: 1028227536}
   quitButton: {fileID: 1573400957}
   firstSelectedButton: {fileID: 1242415568}
   fadeInDuration: 0.7
+  quitFadeOutDuration: 0.35
+  quitModalTitle: SAIR DO JOGO
+  quitModalMessage: Deseja realmente encerrar o jogo?
+  quitConfirmLabel: SAIR
+  quitCancelLabel: CANCELAR
 --- !u!1 &1764984817
 GameObject:
   m_ObjectHideFlags: 0
@@ -2508,6 +2627,7 @@ RectTransform:
   - {fileID: 1655148225}
   - {fileID: 156349623}
   - {fileID: 151446910}
+  - {fileID: 685095082}
   - {fileID: 1885153104}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
