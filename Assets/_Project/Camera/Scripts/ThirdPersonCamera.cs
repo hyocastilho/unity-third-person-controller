@@ -23,8 +23,14 @@ namespace PrototipoMove.Camera
         [Header("Colisão da Câmera")]
         [SerializeField] private LayerMask collisionLayers;
         [SerializeField] private float cameraRadius = 0.35f;
-        [SerializeField] private float minDistance = 0.75f; // Maior que o raio da cápsula (0.5) + Near (0.1)
+        [SerializeField, Min(0f)] private float collisionBuffer = 0.08f;
+        [SerializeField, Min(1f)] private float collisionReturnSpeed = 8f;
+        [SerializeField] private float minDistance = 0.75f; // Maior que o raio da cápsula + Near
         [SerializeField] private float tightSpaceLift = 0.6f; // Elevação extra quando espremida contra parede
+
+        [Header("Suavização Vertical (Escadas / Terreno)")]
+        [SerializeField, Min(0f)] private float verticalSmoothTimeGrounded = 0.14f;
+        [SerializeField, Min(0f)] private float verticalSmoothTimeAirborne = 0.05f;
 
         [Header("Camera Bob (Apenas Sprint)")]
         [SerializeField] private bool enableSprintBob = true;
@@ -45,6 +51,13 @@ namespace PrototipoMove.Camera
         private bool isShoulderMode;
         private Vector3 currentOffset;
         private float inputLockTimer;
+
+        // Suavização vertical independente e estado de colisão (zero alocações por frame)
+        private float smoothedTargetY;
+        private float verticalVelocityY;
+        private float currentCollisionDistance;
+        private bool hasInitializedCollisionDistance;
+        private readonly Collider[] overlapBuffer = new Collider[8];
 
         // Referências automáticas do Player, Core e Câmera
         private CharacterController targetController;
@@ -82,6 +95,10 @@ namespace PrototipoMove.Camera
 
                 yaw = target.eulerAngles.y;
                 pitch = Mathf.Clamp(initialPitch, minPitch, maxPitch);
+                smoothedTargetY = target.position.y;
+                verticalVelocityY = 0f;
+                hasInitializedCollisionDistance = false;
+
                 ApplyCameraTransform();
             }
 
@@ -103,6 +120,7 @@ namespace PrototipoMove.Camera
 
             HandleCameraMode();
             HandleMouseLook();
+            UpdateVerticalSmoothing();
             HandleCameraBob();
             HandleSprintFov();
             ApplyCameraTransform();
@@ -183,6 +201,17 @@ namespace PrototipoMove.Camera
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
         }
 
+        private void UpdateVerticalSmoothing()
+        {
+            float smoothTime = (targetController != null && targetController.isGrounded)
+                ? verticalSmoothTimeGrounded
+                : verticalSmoothTimeAirborne;
+
+            smoothedTargetY = smoothTime > 0.001f
+                ? Mathf.SmoothDamp(smoothedTargetY, target.position.y, ref verticalVelocityY, smoothTime, Mathf.Infinity, Time.deltaTime)
+                : target.position.y;
+        }
+
         private void HandleCameraBob()
         {
             Vector3 targetBob = Vector3.zero;
@@ -237,11 +266,14 @@ namespace PrototipoMove.Camera
         private void ApplyCameraTransform()
         {
             Quaternion baseRotation = Quaternion.Euler(pitch, yaw, 0f);
+            float effectiveRadius = cameraRadius + collisionBuffer;
 
-            // 1. Proteção contra teto com 5cm de margem (origina no centro da cápsula para não colidir com o chão)
-            float pivotBaseHeight = targetController != null ? targetController.center.y : 1f;
-            Vector3 safeOrigin = target.position + Vector3.up * pivotBaseHeight;
-            Vector3 desiredPivot = target.position + Vector3.up * currentOffset.y;
+            // Etapa A — Origem garantidamente segura dentro do volume da cápsula do Player
+            float capsuleCenterY = targetController != null ? targetController.center.y : 1f;
+            Vector3 safeOrigin = target.position + Vector3.up * capsuleCenterY;
+
+            // Etapa B — Pivot vertical suavizado protegido contra teto com margem de segurança
+            Vector3 desiredPivot = new Vector3(target.position.x, smoothedTargetY + currentOffset.y, target.position.z);
             Vector3 pivotDir = desiredPivot - safeOrigin;
             float pivotDist = pivotDir.magnitude;
 
@@ -249,57 +281,133 @@ namespace PrototipoMove.Camera
             if (pivotDist > 0.001f)
             {
                 Vector3 normalizedPivotDir = pivotDir / pivotDist;
-                if (Physics.SphereCast(safeOrigin, cameraRadius, normalizedPivotDir, out RaycastHit ceilingHit, pivotDist, collisionLayers, QueryTriggerInteraction.Ignore))
+                if (Physics.SphereCast(safeOrigin, effectiveRadius, normalizedPivotDir, out RaycastHit ceilingHit, pivotDist, collisionLayers, QueryTriggerInteraction.Ignore))
                 {
                     float safeCeilingDist = Mathf.Max(0f, ceilingHit.distance - 0.05f);
                     finalPivot = safeOrigin + normalizedPivotDir * safeCeilingDist;
                 }
             }
 
-            // 2. Colisão da câmera com paredes
+            // Etapa C — Colisão com paredes/teto + suavização assimétrica (aproxima imediato, afasta suave)
             Vector3 planarOffset = new Vector3(currentOffset.x, 0f, currentOffset.z);
             Vector3 desiredPosition = finalPivot + baseRotation * planarOffset;
 
             Vector3 direction = desiredPosition - finalPivot;
             float maxDistance = direction.magnitude;
 
-            Vector3 finalPosition = desiredPosition;
-            float bobAttenuation = 1f;
+            float targetDistance = maxDistance;
+            bool hasWallHit = false;
+            Vector3 normalizedDir = maxDistance > 0.001f ? direction / maxDistance : -transform.forward;
+
             if (maxDistance > 0.001f)
             {
-                Vector3 normalizedDir = direction / maxDistance;
-
-                if (Physics.SphereCast(finalPivot, cameraRadius, normalizedDir, out RaycastHit hit, maxDistance, collisionLayers, QueryTriggerInteraction.Ignore))
+                if (Physics.SphereCast(finalPivot, effectiveRadius, normalizedDir, out RaycastHit hit, maxDistance, collisionLayers, QueryTriggerInteraction.Ignore))
                 {
-                    bobAttenuation = hit.distance <= minDistance
-                        ? 0f
-                        : Mathf.Clamp01((hit.distance - minDistance) / Mathf.Max(0.01f, maxDistance - minDistance));
-
-                    if (hit.distance < minDistance)
-                    {
-                        float squeezeRatio = 1f - (hit.distance / minDistance);
-                        float desiredLift = squeezeRatio * tightSpaceLift;
-
-                        Vector3 basePos = finalPivot + normalizedDir * hit.distance;
-
-                        if (Physics.SphereCast(basePos, cameraRadius, Vector3.up, out RaycastHit liftHit, desiredLift, collisionLayers, QueryTriggerInteraction.Ignore))
-                        {
-                            desiredLift = Mathf.Max(0f, liftHit.distance - 0.05f);
-                        }
-
-                        finalPosition = basePos + Vector3.up * desiredLift;
-                    }
-                    else
-                    {
-                        finalPosition = finalPivot + normalizedDir * hit.distance;
-                    }
+                    hasWallHit = true;
+                    targetDistance = hit.distance;
                 }
             }
 
-            // Aplica o balanço dos passos atenuado por proximidade de parede e a inclinação (Roll)
+            if (!hasInitializedCollisionDistance)
+            {
+                currentCollisionDistance = targetDistance;
+                hasInitializedCollisionDistance = true;
+            }
+            else if (targetDistance < currentCollisionDistance)
+            {
+                // Puxa imediatamente ao colidir para eliminar clipping
+                currentCollisionDistance = targetDistance;
+            }
+            else
+            {
+                float returnT = 1f - Mathf.Exp(-collisionReturnSpeed * Time.deltaTime);
+                currentCollisionDistance = Mathf.Lerp(currentCollisionDistance, targetDistance, returnT);
+            }
+
+            currentCollisionDistance = Mathf.Min(currentCollisionDistance, maxDistance);
+
+            Vector3 finalPosition = desiredPosition;
+            float bobAttenuation = 1f;
+            if (maxDistance > 0.001f && (hasWallHit || currentCollisionDistance < maxDistance - 0.01f))
+            {
+                bobAttenuation = currentCollisionDistance <= minDistance
+                    ? 0f
+                    : Mathf.Clamp01((currentCollisionDistance - minDistance) / Mathf.Max(0.01f, maxDistance - minDistance));
+
+                if (currentCollisionDistance < minDistance)
+                {
+                    float squeezeRatio = 1f - (currentCollisionDistance / minDistance);
+                    float desiredLift = squeezeRatio * tightSpaceLift;
+                    Vector3 basePos = finalPivot + normalizedDir * currentCollisionDistance;
+
+                    if (Physics.SphereCast(basePos, effectiveRadius, Vector3.up, out RaycastHit liftHit, desiredLift, collisionLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        desiredLift = Mathf.Max(0f, liftHit.distance - 0.05f);
+                    }
+
+                    finalPosition = basePos + Vector3.up * desiredLift;
+                }
+                else
+                {
+                    finalPosition = finalPivot + normalizedDir * currentCollisionDistance;
+                }
+            }
+
+            // Etapa D — Validação final anti-penetração (evita atravessar teto/quina ao pular no túnel)
+            Vector3 candidatePos = finalPosition + (baseRotation * (currentBobOffset * bobAttenuation));
+            candidatePos = ResolveFinalPenetration(candidatePos, safeOrigin, effectiveRadius);
+
             Quaternion finalRotation = Quaternion.Euler(pitch, yaw, currentBobRoll * bobAttenuation);
-            transform.position = finalPosition + (baseRotation * (currentBobOffset * bobAttenuation));
+            transform.position = candidatePos;
             transform.rotation = finalRotation;
+        }
+
+        private Vector3 ResolveFinalPenetration(Vector3 candidatePos, Vector3 safeOrigin, float effectiveRadius)
+        {
+            int count = Physics.OverlapSphereNonAlloc(candidatePos, effectiveRadius, overlapBuffer, collisionLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = overlapBuffer[i];
+                if (col == null)
+                    continue;
+
+                bool supportsClosestPoint = col is BoxCollider
+                    || col is SphereCollider
+                    || col is CapsuleCollider
+                    || (col is MeshCollider mc && mc.convex);
+
+                if (!supportsClosestPoint)
+                    continue;
+
+                Vector3 closest = col.ClosestPoint(candidatePos);
+                Vector3 away = candidatePos - closest;
+                float distSq = away.sqrMagnitude;
+
+                if (distSq < 0.000001f)
+                {
+                    Vector3 toSafe = safeOrigin - candidatePos;
+                    if (toSafe.sqrMagnitude > 0.000001f)
+                        candidatePos += toSafe.normalized * (effectiveRadius + 0.02f);
+                }
+                else if (distSq < effectiveRadius * effectiveRadius)
+                {
+                    float dist = Mathf.Sqrt(distSq);
+                    candidatePos += (away / dist) * ((effectiveRadius + 0.01f) - dist);
+                }
+            }
+
+            Vector3 toCam = candidatePos - safeOrigin;
+            float toCamDist = toCam.magnitude;
+            if (toCamDist > 0.001f)
+            {
+                Vector3 toCamDir = toCam / toCamDist;
+                if (Physics.SphereCast(safeOrigin, cameraRadius, toCamDir, out RaycastHit finalCheckHit, toCamDist, collisionLayers, QueryTriggerInteraction.Ignore))
+                {
+                    candidatePos = safeOrigin + toCamDir * Mathf.Max(0f, finalCheckHit.distance - 0.02f);
+                }
+            }
+
+            return candidatePos;
         }
     }
 }
