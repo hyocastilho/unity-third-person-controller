@@ -49,6 +49,9 @@ namespace PrototipoMove.Core
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+
             InitializeSubsystems();
         }
 

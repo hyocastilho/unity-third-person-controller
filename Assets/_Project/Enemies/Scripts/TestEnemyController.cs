@@ -32,6 +32,7 @@ namespace PrototipoMove.Enemies
         private EnemyState _state = EnemyState.Idle;
         private float _attackCooldownTimer;
         private float _attackTimer;
+        private float _timeSinceLastSight;
         private bool _hasDealtDamageThisSwing;
 
         private void Awake()
@@ -77,8 +78,8 @@ namespace PrototipoMove.Enemies
             if (target == null || target.IsDead)
                 return UpdateReturnOrIdle(allowReengage: false, target: null);
 
-            float distToTarget = HorizontalDistance(transform.position, target.transform.position);
-            float distFromHome = HorizontalDistance(transform.position, _homePosition);
+            float distToTarget = CombatValidationUtility.HorizontalDistance(transform.position, target.transform.position);
+            float distFromHome = CombatValidationUtility.HorizontalDistance(transform.position, _homePosition);
 
             if (distFromHome > config.LeashRange && _state != EnemyState.Idle)
             {
@@ -89,14 +90,19 @@ namespace PrototipoMove.Enemies
             {
                 case EnemyState.ReturnHome:
                 {
-                    bool canReengage = distToTarget <= config.DetectionRange && distFromHome <= config.LeashRange * 0.7f;
+                    bool canReengage = distToTarget <= config.DetectionRange
+                                       && distFromHome <= config.LeashRange * 0.7f
+                                       && HasSightToTarget(target, config.MaxDetectionHeightDiff);
                     return UpdateReturnOrIdle(allowReengage: canReengage, target: target);
                 }
 
                 case EnemyState.Idle:
                 {
-                    if (distToTarget <= config.DetectionRange && distFromHome <= config.LeashRange)
+                    if (distToTarget <= config.DetectionRange
+                        && distFromHome <= config.LeashRange
+                        && HasSightToTarget(target, config.MaxDetectionHeightDiff))
                     {
+                        _timeSinceLastSight = 0f;
                         _state = EnemyState.Chase;
                         return UpdateChaseState(target, distToTarget);
                     }
@@ -113,6 +119,18 @@ namespace PrototipoMove.Enemies
 
         private Vector3 UpdateChaseState(PlayerVitals target, float distToTarget)
         {
+            bool hasSight = HasSightToTarget(target, config.MaxDetectionHeightDiff);
+            if (hasSight)
+                _timeSinceLastSight = 0f;
+            else
+                _timeSinceLastSight += Time.deltaTime;
+
+            if (_timeSinceLastSight >= config.LoseSightTimeout)
+            {
+                _state = EnemyState.ReturnHome;
+                return Vector3.zero;
+            }
+
             Vector3 toTarget = target.transform.position - transform.position;
             toTarget.y = 0f;
 
@@ -120,9 +138,10 @@ namespace PrototipoMove.Enemies
             {
                 RotateTowardsDirection(toTarget);
 
-                if (_attackCooldownTimer <= 0f)
+                if (HasSightToTarget(target, config.MaxAttackHeightDiff))
                 {
-                    BeginAttack();
+                    if (_attackCooldownTimer <= 0f)
+                        BeginAttack();
                 }
 
                 return Vector3.zero;
@@ -149,8 +168,15 @@ namespace PrototipoMove.Enemies
                 if (!_hasDealtDamageThisSwing && _attackTimer >= config.AttackHitDelay)
                 {
                     _hasDealtDamageThisSwing = true;
-                    float distToTarget = HorizontalDistance(transform.position, target.transform.position);
-                    if (distToTarget <= config.AttackRange + config.AttackHitRangeBuffer)
+                    if (CombatValidationUtility.CanConnectMeleeHit(
+                            transform,
+                            target.transform.position,
+                            config.AttackRange + config.AttackHitRangeBuffer,
+                            config.MaxAttackHeightDiff,
+                            config.AttackHitHalfAngle,
+                            config.LosHeightOffset,
+                            config.MeleeObstructionRadius,
+                            config.ObstacleLayers))
                     {
                         ((IDamageable)target).ApplyDamage(config.AttackDamage);
                     }
@@ -160,7 +186,8 @@ namespace PrototipoMove.Enemies
             if (_attackTimer >= config.AttackDuration)
             {
                 _attackCooldownTimer = config.AttackCooldown;
-                _state = (target != null && !target.IsDead) ? EnemyState.Chase : EnemyState.ReturnHome;
+                bool canKeepChasing = target != null && !target.IsDead && HasSightToTarget(target, config.MaxDetectionHeightDiff);
+                _state = canKeepChasing ? EnemyState.Chase : EnemyState.ReturnHome;
             }
 
             return Vector3.zero;
@@ -170,8 +197,9 @@ namespace PrototipoMove.Enemies
         {
             if (allowReengage && target != null)
             {
+                _timeSinceLastSight = 0f;
                 _state = EnemyState.Chase;
-                return UpdateChaseState(target, HorizontalDistance(transform.position, target.transform.position));
+                return UpdateChaseState(target, CombatValidationUtility.HorizontalDistance(transform.position, target.transform.position));
             }
 
             Vector3 toHome = _homePosition - transform.position;
@@ -228,11 +256,17 @@ namespace PrototipoMove.Enemies
                 animator.SetBool(IsMovingHash, isMoving);
         }
 
-        private static float HorizontalDistance(Vector3 a, Vector3 b)
+        private bool HasSightToTarget(PlayerVitals target, float maxHeightDiff)
         {
-            float dx = a.x - b.x;
-            float dz = a.z - b.z;
-            return Mathf.Sqrt(dx * dx + dz * dz);
+            if (target == null || config == null)
+                return false;
+
+            return CombatValidationUtility.HasLineOfSight(
+                transform.position,
+                target.transform.position,
+                maxHeightDiff,
+                config.LosHeightOffset,
+                config.ObstacleLayers);
         }
     }
 }

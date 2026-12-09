@@ -17,7 +17,16 @@ namespace PrototipoMove.Enemies
         [SerializeField, Min(0.5f)] private float detectionRange = 6.5f;
         [SerializeField, Min(0.5f)] private float leashRange = 7f;
         [SerializeField, Min(0.5f)] private float attackRange = 1.9f;
-        [SerializeField, Min(0f)] private float attackHitRangeBuffer = 0.55f;
+        [SerializeField, Min(0f)] private float attackHitRangeBuffer = 0.25f;
+
+        [Header("Visão e Obstrução Física")]
+        [SerializeField] private LayerMask obstacleLayers = 1 << 6;
+        [SerializeField, Min(0.1f)] private float maxDetectionHeightDiff = 1.6f;
+        [SerializeField, Min(0.1f)] private float maxAttackHeightDiff = 1.15f;
+        [SerializeField, Range(5f, 180f)] private float attackHitHalfAngle = 55f;
+        [SerializeField, Min(0.1f)] private float losHeightOffset = 1.05f;
+        [SerializeField, Min(0f)] private float meleeObstructionRadius = 0.15f;
+        [SerializeField, Min(0.1f)] private float loseSightTimeout = 2.0f;
 
         [Header("Combate")]
         [SerializeField, Min(1)] private int attackDamage = 15;
@@ -32,6 +41,13 @@ namespace PrototipoMove.Enemies
         public float LeashRange => leashRange;
         public float AttackRange => attackRange;
         public float AttackHitRangeBuffer => attackHitRangeBuffer;
+        public LayerMask ObstacleLayers => obstacleLayers;
+        public float MaxDetectionHeightDiff => maxDetectionHeightDiff;
+        public float MaxAttackHeightDiff => maxAttackHeightDiff;
+        public float AttackHitHalfAngle => attackHitHalfAngle;
+        public float LosHeightOffset => losHeightOffset;
+        public float MeleeObstructionRadius => meleeObstructionRadius;
+        public float LoseSightTimeout => loseSightTimeout;
         public int AttackDamage => attackDamage;
         public float AttackCooldown => attackCooldown;
         public float AttackHitDelay => attackHitDelay;
@@ -44,6 +60,8 @@ namespace PrototipoMove.Enemies
 
             if (leashRange < attackRange)
                 leashRange = attackRange;
+
+            maxAttackHeightDiff = Mathf.Min(maxAttackHeightDiff, maxDetectionHeightDiff);
         }
     }
 }

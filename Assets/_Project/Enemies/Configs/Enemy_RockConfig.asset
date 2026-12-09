@@ -18,7 +18,16 @@ MonoBehaviour:
   detectionRange: 4.5
   leashRange: 2
   attackRange: 2
-  attackHitRangeBuffer: 0.55
+  attackHitRangeBuffer: 0.25
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  maxDetectionHeightDiff: 1.6
+  maxAttackHeightDiff: 1.15
+  attackHitHalfAngle: 55
+  losHeightOffset: 1.05
+  meleeObstructionRadius: 0.15
+  loseSightTimeout: 2
   attackDamage: 25
   attackCooldown: 2.4
   attackHitDelay: 0.6

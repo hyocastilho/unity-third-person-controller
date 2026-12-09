@@ -43,9 +43,9 @@ namespace PrototipoMove.UI.Intro
         [SerializeField, Min(0f)] private float delayBetweenItems = 0.3f;
 
         [Header("Estabilização e Failsafes")]
-        [SerializeField, Min(1)] private int requiredStableFrames = 5;
-        [SerializeField, Min(0.01f)] private float maxStableDeltaTime = 0.05f;
-        [SerializeField, Min(0.2f)] private float warmupTimeout = 1.5f;
+        [SerializeField, Min(1)] private int requiredStableFrames = 8;
+        [SerializeField, Min(0.01f)] private float maxStableDeltaTime = 0.033f;
+        [SerializeField, Min(0.2f)] private float warmupTimeout = 2.0f;
         [SerializeField, Min(1f)] private float videoPrepareTimeout = 5f;
 
         [Header("Próxima Cena")]
@@ -112,7 +112,8 @@ namespace PrototipoMove.UI.Intro
 
         private IEnumerator WaitForEngineStabilization()
         {
-            // Descarta o primeiro frame (onde ocorre o pico de inicialização da cena/Editor)
+            // Descarta os primeiros frames onde ocorre o pico de inicialização da cena/Editor
+            yield return null;
             yield return null;
 
             int consecutiveStableFrames = 0;
@@ -138,8 +139,13 @@ namespace PrototipoMove.UI.Intro
             _hasVideoError = false;
             _isFirstFrameReady = false;
 
+            _videoPlayer.Stop();
             _videoPlayer.source = VideoSource.VideoClip;
             _videoPlayer.clip = clip;
+
+            float masterVolume = SettingsManager.Instance != null && SettingsManager.Instance.CurrentSettings != null
+                ? SettingsManager.Instance.CurrentSettings.masterVolume
+                : 1f;
 
             // Direct evita fila extra de DSP no Unity e ainda aceita controle de volume via SetDirectAudioVolume
             if (clip.audioTrackCount > 0)
@@ -147,10 +153,13 @@ namespace PrototipoMove.UI.Intro
                 _videoPlayer.audioOutputMode = VideoAudioOutputMode.Direct;
                 _videoPlayer.controlledAudioTrackCount = 1;
                 _videoPlayer.EnableAudioTrack(0, true);
+                _videoPlayer.SetDirectAudioMute(0, false);
+                _videoPlayer.SetDirectAudioVolume(0, masterVolume);
             }
             else
             {
                 _videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
+                _videoPlayer.controlledAudioTrackCount = 0;
             }
 
             _videoPlayer.errorReceived += HandleVideoError;
@@ -172,12 +181,12 @@ namespace PrototipoMove.UI.Intro
                 yield break;
             }
 
+            // Aguarda 1 frame completo após isPrepared para o backend nativo (Direct/WMF) concluir o bind de áudio antes do Play
+            yield return null;
+
             if (clip.audioTrackCount > 0)
             {
-                float masterVolume = SettingsManager.Instance != null && SettingsManager.Instance.CurrentSettings != null
-                    ? SettingsManager.Instance.CurrentSettings.masterVolume
-                    : 1f;
-
+                _videoPlayer.SetDirectAudioMute(0, false);
                 _videoPlayer.SetDirectAudioVolume(0, masterVolume);
             }
 

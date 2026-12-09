@@ -35,6 +35,7 @@ namespace PrototipoMove.UI
         private Coroutine _deathScreenCoroutine;
         private int _lastActionFrame = -1;
         private bool _isTransitioningScreen;
+        private bool _hasPrewarmedPersistentUI;
         private bool _isInitialized;
 
         public bool HasActiveScreens => _screenStack.Count > 0;
@@ -62,8 +63,7 @@ namespace PrototipoMove.UI
             PlayerVitals.OnActivePlayerChanged += HandleActivePlayerChanged;
             SceneManager.sceneLoaded += HandleSceneLoaded;
 
-            PrewarmScreens();
-            InitializePlayerHud();
+            EnsurePersistentUIPrewarmedForState(_gameState != null ? _gameState.CurrentState : GameState.Gameplay);
             BindObservedPlayer(PlayerVitals.Active);
             EnsureSingleEventSystem();
             _isInitialized = true;
@@ -86,6 +86,7 @@ namespace PrototipoMove.UI
 
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             _playerHudInstance = null;
+            _hasPrewarmedPersistentUI = false;
             _isInitialized = false;
         }
 
@@ -237,6 +238,16 @@ namespace PrototipoMove.UI
             }
         }
 
+        private void EnsurePersistentUIPrewarmedForState(GameState state)
+        {
+            if (_hasPrewarmedPersistentUI || state == GameState.Intro)
+                return;
+
+            _hasPrewarmedPersistentUI = true;
+            PrewarmScreens();
+            InitializePlayerHud();
+        }
+
         private void PrewarmScreens()
         {
             if (screenRegistry == null)
@@ -340,6 +351,8 @@ namespace PrototipoMove.UI
 
         private void HandleGameStateChanged(GameState previous, GameState current)
         {
+            EnsurePersistentUIPrewarmedForState(current);
+
             if (current != GameState.GameOver)
                 StopDeathScreenCoroutine();
 
@@ -350,6 +363,9 @@ namespace PrototipoMove.UI
         private void HandleActivePlayerChanged(PlayerVitals activePlayer)
         {
             BindObservedPlayer(activePlayer);
+
+            if (activePlayer != null && _playerHudInstance == null)
+                InitializePlayerHud();
         }
 
         private void BindObservedPlayer(PlayerVitals nextPlayer)

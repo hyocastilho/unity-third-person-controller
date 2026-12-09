@@ -652,9 +652,9 @@ MonoBehaviour:
   fadeInDuration: 0.8
   fadeOutDuration: 0.8
   delayBetweenItems: 0.5
-  requiredStableFrames: 5
-  maxStableDeltaTime: 0.05
-  warmupTimeout: 1.5
+  requiredStableFrames: 8
+  maxStableDeltaTime: 0.033
+  warmupTimeout: 2
   videoPrepareTimeout: 5
   nextSceneName: 01_MainMenu
 --- !u!1 &1969619040
