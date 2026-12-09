@@ -2,6 +2,7 @@ using System.Collections;
 using PrototipoMove.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace PrototipoMove.UI.MainMenu
@@ -24,8 +25,12 @@ namespace PrototipoMove.UI.MainMenu
         [Header("Navegação Inicial")]
         [SerializeField] private GameObject firstSelectedButton;
 
+        [Header("Cena de Destino")]
+        [SerializeField] private string playSceneName = "PrototipoMove";
+
         [Header("Transições (segundos)")]
         [SerializeField, Min(0f)] private float fadeInDuration = 0.7f;
+        [SerializeField, Min(0f)] private float playFadeOutDuration = 0.45f;
         [SerializeField, Min(0f)] private float quitFadeOutDuration = 0.35f;
 
         [Header("Textos do Modal de Saída")]
@@ -34,7 +39,7 @@ namespace PrototipoMove.UI.MainMenu
         [SerializeField] private string quitConfirmLabel = "SAIR";
         [SerializeField] private string quitCancelLabel = "CANCELAR";
 
-        private bool _isQuitting;
+        private bool _isTransitioning;
 
         private void Awake()
         {
@@ -82,21 +87,10 @@ namespace PrototipoMove.UI.MainMenu
 
         private IEnumerator InitializeMenuRoutine()
         {
-            if (fadeOverlay != null && fadeInDuration > 0f)
-            {
-                float elapsed = 0f;
-                while (elapsed < fadeInDuration)
-                {
-                    elapsed += Time.unscaledDeltaTime;
-                    float t = Mathf.Clamp01(elapsed / fadeInDuration);
-                    SetFadeAlpha(Mathf.Lerp(1f, 0f, t));
-                    yield return null;
-                }
-            }
+            yield return FadeOverlayRoutine(1f, 0f, fadeInDuration);
 
             if (fadeOverlay != null)
             {
-                SetFadeAlpha(0f);
                 // Desativa o objeto após zerar o alpha para eliminar overdraw transparente na GPU
                 fadeOverlay.gameObject.SetActive(false);
             }
@@ -114,7 +108,56 @@ namespace PrototipoMove.UI.MainMenu
 
         private void OnPlayClicked()
         {
-            Debug.Log("[MainMenuController] Botão 'JOGAR' clicado (conexão de cena reservada para a v6).");
+            if (_isTransitioning)
+                return;
+
+            if (string.IsNullOrWhiteSpace(playSceneName) || !Application.CanStreamedLevelBeLoaded(playSceneName))
+            {
+                Debug.LogWarning($"[MainMenuController] Cena '{playSceneName}' não encontrada ou desabilitada nos Build Settings.");
+                return;
+            }
+
+            _isTransitioning = true;
+            StartCoroutine(LoadPlaySceneRoutine());
+        }
+
+        private IEnumerator LoadPlaySceneRoutine()
+        {
+            if (mainMenuPanel != null)
+                mainMenuPanel.SetInteractable(false);
+
+            if (fadeOverlay != null)
+            {
+                fadeOverlay.gameObject.SetActive(true);
+                yield return FadeOverlayRoutine(0f, 1f, playFadeOutDuration);
+            }
+
+            AsyncOperation loadOperation = SceneManager.LoadSceneAsync(playSceneName, LoadSceneMode.Single);
+            if (loadOperation == null)
+            {
+                Debug.LogError($"[MainMenuController] Falha ao iniciar carregamento da cena '{playSceneName}'.");
+                _isTransitioning = false;
+
+                if (fadeOverlay != null)
+                {
+                    SetFadeAlpha(0f);
+                    fadeOverlay.gameObject.SetActive(false);
+                }
+
+                if (mainMenuPanel != null)
+                    mainMenuPanel.SetInteractable(true);
+
+                if (playButton != null && EventSystem.current != null)
+                {
+                    EventSystem.current.SetSelectedGameObject(null);
+                    EventSystem.current.SetSelectedGameObject(playButton.gameObject);
+                }
+
+                yield break;
+            }
+
+            while (!loadOperation.isDone)
+                yield return null;
         }
 
         private void OnOptionsClicked()
@@ -129,13 +172,13 @@ namespace PrototipoMove.UI.MainMenu
 
         private void OnQuitClicked()
         {
-            if (_isQuitting)
+            if (_isTransitioning)
                 return;
 
             if (confirmationModal == null)
             {
                 Debug.LogWarning("[MainMenuController] ConfirmationModal não atribuído no Inspector. Encerrando diretamente.");
-                _isQuitting = true;
+                _isTransitioning = true;
                 StartCoroutine(QuitApplicationRoutine());
                 return;
             }
@@ -168,10 +211,10 @@ namespace PrototipoMove.UI.MainMenu
 
         private void HandleQuitConfirmed()
         {
-            if (_isQuitting)
+            if (_isTransitioning)
                 return;
 
-            _isQuitting = true;
+            _isTransitioning = true;
             StartCoroutine(QuitApplicationRoutine());
         }
 
@@ -183,24 +226,32 @@ namespace PrototipoMove.UI.MainMenu
             if (fadeOverlay != null)
             {
                 fadeOverlay.gameObject.SetActive(true);
-                SetFadeAlpha(0f);
-
-                if (quitFadeOutDuration > 0f)
-                {
-                    float elapsed = 0f;
-                    while (elapsed < quitFadeOutDuration)
-                    {
-                        elapsed += Time.unscaledDeltaTime;
-                        float t = Mathf.Clamp01(elapsed / quitFadeOutDuration);
-                        SetFadeAlpha(Mathf.Lerp(0f, 1f, t));
-                        yield return null;
-                    }
-                }
-
-                SetFadeAlpha(1f);
+                yield return FadeOverlayRoutine(0f, 1f, quitFadeOutDuration);
             }
 
             GameCore.RequestQuit();
+        }
+
+        private IEnumerator FadeOverlayRoutine(float startAlpha, float endAlpha, float duration)
+        {
+            if (fadeOverlay == null)
+                yield break;
+
+            SetFadeAlpha(startAlpha);
+
+            if (duration > 0f)
+            {
+                float elapsed = 0f;
+                while (elapsed < duration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(elapsed / duration);
+                    SetFadeAlpha(Mathf.Lerp(startAlpha, endAlpha, t));
+                    yield return null;
+                }
+            }
+
+            SetFadeAlpha(endAlpha);
         }
 
         private void SetFadeAlpha(float alpha)
