@@ -16,14 +16,25 @@ namespace PrototipoMove.Player
         [SerializeField] private float jumpHeight = 1.2f;
         [SerializeField] private float gravity = -22f;
 
+        [Header("Game Feel")]
+        [SerializeField, Min(1f)] private float groundAcceleration = 16f;
+        [SerializeField, Min(1f)] private float groundDeceleration = 20f;
+        [SerializeField, Min(1f)] private float airAcceleration = 8f;
+        [SerializeField, Min(0f)] private float coyoteTime = 0.10f;
+        [SerializeField, Min(0f)] private float jumpBufferTime = 0.12f;
+
         private CharacterController controller;
+        private Vector3 currentHorizontalVelocity;
         private Vector3 verticalVelocity;
         private InputManager inputManager;
         private GameStateManager gameStateManager;
         private bool isInputSubscribed;
-        private bool jumpRequested;
+        private float coyoteTimer;
+        private float jumpBufferTimer;
 
         public bool IsSprinting { get; private set; }
+        public float HorizontalSpeed => currentHorizontalVelocity.magnitude;
+        public bool IsAirborneFromJump { get; private set; }
 
         private void Awake()
         {
@@ -43,7 +54,9 @@ namespace PrototipoMove.Player
         private void OnDisable()
         {
             UnsubscribeInput();
-            jumpRequested = false;
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+            IsAirborneFromJump = false;
             IsSprinting = false;
         }
 
@@ -51,25 +64,38 @@ namespace PrototipoMove.Player
         {
             if (Time.deltaTime <= 0f || (gameStateManager != null && gameStateManager.CurrentState != GameState.Gameplay))
             {
-                jumpRequested = false;
+                jumpBufferTimer = 0f;
                 IsSprinting = false;
                 return;
             }
 
             Vector3 moveDirection = GetMoveDirection();
-            bool hasMoveInput = moveDirection.sqrMagnitude > 0.01f;
+            bool hasMoveInput = moveDirection.sqrMagnitude > 0.0001f;
 
             IsSprinting = inputManager != null
                 && inputManager.IsSprintPressed
                 && hasMoveInput
                 && controller.isGrounded;
 
-            float currentSpeed = IsSprinting ? sprintSpeed : moveSpeed;
+            float targetSpeed = IsSprinting ? sprintSpeed : moveSpeed;
+            Vector3 targetHorizontalVelocity = moveDirection * targetSpeed;
+
+            float accelRate = controller.isGrounded
+                ? (hasMoveInput ? groundAcceleration : groundDeceleration)
+                : airAcceleration;
+
+            float blend = 1f - Mathf.Exp(-accelRate * Time.deltaTime);
+            currentHorizontalVelocity = Vector3.Lerp(currentHorizontalVelocity, targetHorizontalVelocity, blend);
+
+            if (!hasMoveInput && currentHorizontalVelocity.sqrMagnitude < 0.0004f)
+            {
+                currentHorizontalVelocity = Vector3.zero;
+            }
 
             HandleRotation(moveDirection);
             HandleGravityAndJump();
 
-            Vector3 finalVelocity = (moveDirection * currentSpeed) + verticalVelocity;
+            Vector3 finalVelocity = currentHorizontalVelocity + verticalVelocity;
             controller.Move(finalVelocity * Time.deltaTime);
         }
 
@@ -104,7 +130,7 @@ namespace PrototipoMove.Player
             if (gameStateManager != null && gameStateManager.CurrentState != GameState.Gameplay)
                 return;
 
-            jumpRequested = true;
+            jumpBufferTimer = jumpBufferTime;
         }
 
         private Vector3 GetMoveDirection()
@@ -147,20 +173,34 @@ namespace PrototipoMove.Player
                 verticalVelocity.y = 0f;
             }
 
-            if (controller.isGrounded && verticalVelocity.y < 0f)
+            if (controller.isGrounded)
             {
-                verticalVelocity.y = -2f;
+                coyoteTimer = coyoteTime;
+
+                if (verticalVelocity.y <= 0f)
+                    IsAirborneFromJump = false;
+
+                if (verticalVelocity.y < 0f)
+                    verticalVelocity.y = -2f;
+            }
+            else
+            {
+                coyoteTimer = Mathf.Max(0f, coyoteTimer - Time.deltaTime);
             }
 
             // Mathf.Abs protege contra NaN caso alguém digite gravidade positiva no Inspector
             float gravityMagnitude = Mathf.Abs(gravity);
 
-            bool consumeJump = jumpRequested;
-            jumpRequested = false;
-
-            if (consumeJump && controller.isGrounded)
+            if (jumpBufferTimer > 0f && coyoteTimer > 0f)
             {
                 verticalVelocity.y = Mathf.Sqrt(jumpHeight * 2f * gravityMagnitude);
+                jumpBufferTimer = 0f;
+                coyoteTimer = 0f;
+                IsAirborneFromJump = true;
+            }
+            else if (jumpBufferTimer > 0f)
+            {
+                jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - Time.deltaTime);
             }
 
             verticalVelocity.y -= gravityMagnitude * Time.deltaTime;

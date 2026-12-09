@@ -8,8 +8,8 @@ namespace PrototipoMove.Camera
     {
         [Header("Alvo e Posição")]
         [SerializeField] private Transform target;
-        [SerializeField] private Vector3 tpcOffset = new Vector3(0f, 1.2f, -4.5f);
-        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.7f, 0.8f, -2.2f);
+        [SerializeField] private Vector3 tpcOffset = new Vector3(0f, 2.2f, -4.5f);
+        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.7f, 1.8f, -2.2f);
         [SerializeField] private float transitionSpeed = 6f;
 
         [Header("Controle de Rotação (Mouse / Controle)")]
@@ -237,11 +237,11 @@ namespace PrototipoMove.Camera
         private void ApplyCameraTransform()
         {
             Quaternion baseRotation = Quaternion.Euler(pitch, yaw, 0f);
-            Quaternion finalRotation = Quaternion.Euler(pitch, yaw, currentBobRoll);
 
-            // 1. Proteção contra teto com 5cm de margem
-            Vector3 safeOrigin = target.position;
-            Vector3 desiredPivot = safeOrigin + Vector3.up * currentOffset.y;
+            // 1. Proteção contra teto com 5cm de margem (origina no centro da cápsula para não colidir com o chão)
+            float pivotBaseHeight = targetController != null ? targetController.center.y : 1f;
+            Vector3 safeOrigin = target.position + Vector3.up * pivotBaseHeight;
+            Vector3 desiredPivot = target.position + Vector3.up * currentOffset.y;
             Vector3 pivotDir = desiredPivot - safeOrigin;
             float pivotDist = pivotDir.magnitude;
 
@@ -264,12 +264,17 @@ namespace PrototipoMove.Camera
             float maxDistance = direction.magnitude;
 
             Vector3 finalPosition = desiredPosition;
+            float bobAttenuation = 1f;
             if (maxDistance > 0.001f)
             {
                 Vector3 normalizedDir = direction / maxDistance;
 
                 if (Physics.SphereCast(finalPivot, cameraRadius, normalizedDir, out RaycastHit hit, maxDistance, collisionLayers, QueryTriggerInteraction.Ignore))
                 {
+                    bobAttenuation = hit.distance <= minDistance
+                        ? 0f
+                        : Mathf.Clamp01((hit.distance - minDistance) / Mathf.Max(0.01f, maxDistance - minDistance));
+
                     if (hit.distance < minDistance)
                     {
                         float squeezeRatio = 1f - (hit.distance / minDistance);
@@ -291,8 +296,9 @@ namespace PrototipoMove.Camera
                 }
             }
 
-            // Aplica o balanço dos passos no espaço local da câmera e a inclinação (Roll)
-            transform.position = finalPosition + (baseRotation * currentBobOffset);
+            // Aplica o balanço dos passos atenuado por proximidade de parede e a inclinação (Roll)
+            Quaternion finalRotation = Quaternion.Euler(pitch, yaw, currentBobRoll * bobAttenuation);
+            transform.position = finalPosition + (baseRotation * (currentBobOffset * bobAttenuation));
             transform.rotation = finalRotation;
         }
     }
