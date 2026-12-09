@@ -1,0 +1,129 @@
+# ==============================================================================
+# Unity 6 (.gitattributes) — Padrão de Estúdio (LF unificado + Binários seguros)
+# ==============================================================================
+# Evita avisos "LF will be replaced by CRLF" no Windows e garante diffs limpos
+# entre sistemas operacionais sem alterar bytes de assets binários.
+
+# Padrão seguro para arquivos de texto não listados
+* text=auto eol=lf
+
+# --- Código-fonte & Configuração ---
+*.cs text eol=lf diff=csharp
+*.cginc text eol=lf
+*.hlsl text eol=lf
+*.glsl text eol=lf
+*.shader text eol=lf
+*.compute text eol=lf
+*.uss text eol=lf
+*.uxml text eol=lf
+*.json text eol=lf
+*.xml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.asmdef text eol=lf
+*.asmref text eol=lf
+*.rsp text eol=lf
+*.inputactions text eol=lf
+*.gitignore text eol=lf
+*.gitattributes text eol=lf
+
+# --- Scripts de Shell ---
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# --- Unity YAML (Force Text) ---
+*.unity text eol=lf
+*.prefab text eol=lf
+*.asset text eol=lf
+*.meta text eol=lf
+*.mat text eol=lf
+*.controller text eol=lf
+*.overrideController text eol=lf
+*.anim text eol=lf
+*.mask text eol=lf
+*.physicMaterial text eol=lf
+*.physicsMaterial2D text eol=lf
+*.playable text eol=lf
+*.signal text eol=lf
+*.renderTexture text eol=lf
+*.lighting text eol=lf
+*.giparams text eol=lf
+*.mixer text eol=lf
+*.preset text eol=lf
+*.shadergraph text eol=lf
+*.shadersubgraph text eol=lf
+*.vfx text eol=lf
+*.vfxoperator text eol=lf
+*.vfxblock text eol=lf
+*.spriteatlas text eol=lf
+*.spriteatlasv2 text eol=lf
+*.terrainlayer text eol=lf
+*.brush text eol=lf
+*.flare text eol=lf
+*.guiskin text eol=lf
+*.fontsettings text eol=lf
+
+# --- Assets Binários (protege contra conversão de fim de linha) ---
+# Nota: Git LFS não está inicializado neste repositório. Se ativar LFS no futuro,
+# substitua "binary" por "filter=lfs diff=lfs merge=lfs -text" nas extensões pesadas.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.tga binary
+*.tif binary
+*.tiff binary
+*.psd binary
+*.psb binary
+*.exr binary
+*.hdr binary
+*.ico binary
+*.svg text eol=lf
+
+*.fbx binary
+*.obj binary
+*.dae binary
+*.3ds binary
+*.blend binary
+*.max binary
+*.mb binary
+*.ma binary
+*.glb binary
+*.gltf text eol=lf
+
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.aiff binary
+*.aif binary
+*.flac binary
+
+*.mp4 binary
+*.mov binary
+*.webm binary
+*.avi binary
+
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+
+*.dll binary
+*.exe binary
+*.so binary
+*.dylib binary
+*.a binary
+*.lib binary
+*.pdb binary
+*.unitypackage binary
+*.zip binary
+*.7z binary
+*.rar binary
+*.pdf binary
+*.cubemap binary

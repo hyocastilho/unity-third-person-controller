@@ -1,3 +1,8 @@
+# ==============================================================================
+# Unity 6 (.gitignore) — Padrão de Estúdio (Windows / macOS / Linux)
+# ==============================================================================
+
+# --- Pastas geradas pela Unity ---
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
@@ -5,10 +10,42 @@
 /[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
+.utmp/
 
+# --- Profiler, Capturas e Diagnósticos ---
+/[Mm]emory[Cc]aptures/
+/[Pp]rofiler[Cc]aptures/
+/[Rr]ecordings/
+*.log
+sysinfo.txt
+mono_crash.*
+*.dmp
+*.stackdump
+
+# --- Asset Store, Caches de Importação e Recovery ---
+/[Aa]ssets/AssetStoreTools*
+/[Aa]ssets/Plugins/Editor/JetBrains*
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
+/[Aa]ssets/**/*.blend1
+/[Aa]ssets/**/*.blend1.meta
+/[Aa]ssets/**/TDImportCache/
+/[Aa]ssets/**/TDImportCache.meta
+
+# --- Addressables (caches de build) ---
+/[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/*/*.bin*
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/[Aa]ssets/[Ss]treamingAssets/aa/
+
+# --- IDEs e Arquivos de Solução Gerados (Visual Studio, Rider, VS Code) ---
+.vs/
+.idea/
+.vscode/
+.vsconfig
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -20,8 +57,24 @@
 *.mdb
 *.opendb
 *.VC.db
+*.DotSettings.user
 
-.vs/
-.vscode/
+# --- Saídas de Build, Burst e Backups ---
+*.apk
+*.aab
+*.obb
+*.unitypackage
+*.app
+*.symbols.zip
+/*_BackUpThisFolder_ButDontShipItWithYourGame/
+/*_BurstDebugInformation_DoNotShip/
+crashlytics-build.properties
+
+# --- Arquivos de Sistema Operacional ---
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
