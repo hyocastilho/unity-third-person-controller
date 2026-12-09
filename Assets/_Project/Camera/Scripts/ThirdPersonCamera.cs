@@ -1,6 +1,6 @@
-using UnityEngine;
-using UnityEngine.InputSystem;
+using PrototipoMove.Core;
 using PrototipoMove.Player;
+using UnityEngine;
 
 namespace PrototipoMove.Camera
 {
@@ -12,8 +12,9 @@ namespace PrototipoMove.Camera
         [SerializeField] private Vector3 shoulderOffset = new Vector3(0.7f, 0.8f, -2.2f);
         [SerializeField] private float transitionSpeed = 6f;
 
-        [Header("Controle do Mouse")]
+        [Header("Controle de Rotação (Mouse / Controle)")]
         [SerializeField] private float mouseSensitivity = 0.15f;
+        [SerializeField] private float gamepadSensitivity = 140f;
         [SerializeField] private float initialPitch = 0f;
         [SerializeField] private float minPitch = -30f;
         [SerializeField] private float maxPitch = 60f;
@@ -42,21 +43,30 @@ namespace PrototipoMove.Camera
         private float yaw;
         private float pitch;
         private bool isShoulderMode;
-        private bool isManuallyUnlocked;
         private Vector3 currentOffset;
         private float inputLockTimer;
 
-        // Referências automáticas do Player e da Câmera
+        // Referências automáticas do Player, Core e Câmera
         private CharacterController targetController;
         private PlayerMovement targetMovement;
         private UnityEngine.Camera cam;
+        private InputManager inputManager;
+        private GameStateManager gameStateManager;
+        private bool isCoreSubscribed;
         private float baseFov;
         private float bobTimer;
         private Vector3 currentBobOffset;
         private float currentBobRoll;
 
+        private void OnEnable()
+        {
+            TrySubscribeCore();
+        }
+
         private void Start()
         {
+            TrySubscribeCore();
+
             currentOffset = tpcOffset;
             cam = GetComponent<UnityEngine.Camera>();
 
@@ -75,22 +85,22 @@ namespace PrototipoMove.Camera
                 ApplyCameraTransform();
             }
 
-            SetCursorLock(true);
+            inputLockTimer = cursorLockDelay;
         }
 
-        private void OnApplicationFocus(bool hasFocus)
+        private void OnDisable()
         {
-            if (hasFocus && !isManuallyUnlocked)
-            {
-                SetCursorLock(true);
-            }
+            UnsubscribeCore();
         }
 
         private void LateUpdate()
         {
-            if (target == null) return;
+            if (target == null || Time.deltaTime <= 0f)
+                return;
 
-            HandleCursorToggle();
+            if (gameStateManager != null && gameStateManager.CurrentState != GameState.Gameplay)
+                return;
+
             HandleCameraMode();
             HandleMouseLook();
             HandleCameraBob();
@@ -98,27 +108,55 @@ namespace PrototipoMove.Camera
             ApplyCameraTransform();
         }
 
-        private void HandleCursorToggle()
+        private void TrySubscribeCore()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (isCoreSubscribed || GameCore.Instance == null)
+                return;
+
+            inputManager = GameCore.Instance.Input;
+            gameStateManager = GameCore.Instance.GameState;
+
+            if (inputManager != null)
+                inputManager.OnToggleCameraPerformed += HandleToggleCameraInput;
+
+            if (gameStateManager != null)
+                gameStateManager.OnStateChanged += HandleGameStateChanged;
+
+            isCoreSubscribed = true;
+        }
+
+        private void UnsubscribeCore()
+        {
+            if (!isCoreSubscribed)
+                return;
+
+            if (inputManager != null)
+                inputManager.OnToggleCameraPerformed -= HandleToggleCameraInput;
+
+            if (gameStateManager != null)
+                gameStateManager.OnStateChanged -= HandleGameStateChanged;
+
+            isCoreSubscribed = false;
+        }
+
+        private void HandleToggleCameraInput()
+        {
+            if (gameStateManager != null && gameStateManager.CurrentState != GameState.Gameplay)
+                return;
+
+            isShoulderMode = !isShoulderMode;
+        }
+
+        private void HandleGameStateChanged(GameState previous, GameState current)
+        {
+            if (current == GameState.Gameplay)
             {
-                isManuallyUnlocked = true;
-                SetCursorLock(false);
-            }
-            else if (Mouse.current != null && Cursor.lockState != CursorLockMode.Locked && Mouse.current.leftButton.wasPressedThisFrame)
-            {
-                isManuallyUnlocked = false;
-                SetCursorLock(true);
+                inputLockTimer = cursorLockDelay;
             }
         }
 
         private void HandleCameraMode()
         {
-            if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
-            {
-                isShoulderMode = !isShoulderMode;
-            }
-
             Vector3 targetOffset = isShoulderMode ? shoulderOffset : tpcOffset;
             float t = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
             currentOffset = Vector3.Lerp(currentOffset, targetOffset, t);
@@ -126,7 +164,7 @@ namespace PrototipoMove.Camera
 
         private void HandleMouseLook()
         {
-            if (Mouse.current == null || !Application.isFocused || Cursor.lockState != CursorLockMode.Locked)
+            if (inputManager == null || !Application.isFocused || Cursor.lockState != CursorLockMode.Locked)
                 return;
 
             if (inputLockTimer > 0f)
@@ -135,9 +173,13 @@ namespace PrototipoMove.Camera
                 return;
             }
 
-            Vector2 mouseDelta = Mouse.current.delta.ReadValue();
-            yaw += mouseDelta.x * mouseSensitivity;
-            pitch -= mouseDelta.y * mouseSensitivity;
+            Vector2 lookDelta = inputManager.LookInput;
+            float sensitivity = inputManager.IsCurrentLookGamepad
+                ? gamepadSensitivity * Time.unscaledDeltaTime
+                : mouseSensitivity;
+
+            yaw += lookDelta.x * sensitivity;
+            pitch -= lookDelta.y * sensitivity;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
         }
 
@@ -252,17 +294,6 @@ namespace PrototipoMove.Camera
             // Aplica o balanço dos passos no espaço local da câmera e a inclinação (Roll)
             transform.position = finalPosition + (baseRotation * currentBobOffset);
             transform.rotation = finalRotation;
-        }
-
-        private void SetCursorLock(bool locked)
-        {
-            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !locked;
-
-            if (locked)
-            {
-                inputLockTimer = cursorLockDelay;
-            }
         }
     }
 }

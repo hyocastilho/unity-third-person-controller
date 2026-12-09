@@ -60,17 +60,27 @@ Atualmente, cada cena gerencia sua própria cortina preta (`FadeOverlay`) e suas
 
 ---
 
-## Item de Backlog #2 — `PauseMenu` com `ESC` nas Cenas de Gameplay
+## Item de Backlog #2 — `PauseMenu` com `ESC` e `Gamepad Start` *(Implementado — Arquitetura D + E Enxuto com Cache/Pool)*
 
-### Escopo Planejado
-1. **Desacoplar `ESC` e trava de cursor da câmera:**
-   * Atualmente [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs) lê `Keyboard.current.escapeKey` e gerencia `Cursor.lockState` no `LateUpdate()`.
-   * Mover essa responsabilidade para um controlador de fluxo/pause da cena de gameplay (ou serviço de Input), evitando conflito entre destravar o cursor e abrir o menu de pausa.
-2. **Estrutura da UI de Pausa:**
-   * Criar `PauseMenuController` (ou `PauseMenu`) usando `UIPanel` para abrir/fechar com `ESC` (ou botão `Start`/Menu do controle via Action `Cancel`/nova Action `Pause` no `InputSystem_Actions.inputactions`).
-   * Pausar/retomar simulação de forma limpa (`Time.timeScale = 0f` ao pausar, restaurando `1f` ao retomar ou trocar de cena), mantendo animações de UI em `Time.unscaledDeltaTime`.
-   * Reutilizar [ConfirmationModal.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/ConfirmationModal.cs) / [ConfirmationModal.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/Prefabs/ConfirmationModal.prefab) para confirmar ações destrutivas:
-     * **"Voltar ao Menu Principal"** (com campo serializado `[SerializeField] private string mainMenuSceneName = "01_MainMenu";` no Inspector).
-     * **"Sair do Jogo"** (oculto em consoles via `GameCore.CanQuitApplication`, encerrando via `GameCore.RequestQuit()`).
-3. **Checklist de Regressão ao implementar:**
-   * Garantir que ao sair do Gameplay para o `01_MainMenu`, `Time.timeScale` volte a `1f`, `Cursor.lockState` volte a `CursorLockMode.None`, `Cursor.visible = true` e o foco inicial retorne ao `MainMenuController`.
+### Decisão Aplicada
+Adotada a arquitetura **D + E Enxuto** com cache/pool em memória no `UIRoot` persistente:
+1. **`GameStateManager` + `InputManager` (`PrototipoMove.Core`):**
+   * Fonte única de verdade para o estado do jogo (`Intro`, `MainMenu`, `Gameplay`, `Cutscene`, `Paused`, `Loading`), coordenando `Time.timeScale`, `Cursor.lockState`/`Cursor.visible` e alternância dos Action Maps `Player` e `UI` em [InputSystem_Actions.inputactions](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Input/InputSystem_Actions.inputactions).
+   * [PlayerMovement.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerMovement.cs) e [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs) consomem exclusivamente o `InputManager` (suporte nativo a Teclado/Mouse + Gamepad), eliminando o antigo conflito de `ESC` e `Space`.
+2. **`UIRoot` Persistente + `EventSystem` Único + `UIStack` (`PrototipoMove.UI`):**
+   * `_Core` mantém o único `EventSystem` (`InputSystemUIInputModule` ligado ao `InputSystem_Actions.inputactions`, `deselectOnBackgroundClick = false`) e o `UIRoot` (`UIManager`) com pilha LIFO (`Push`/`Pop`) e pré-aquecimento (`UIScreenRegistry.asset`) para abertura instantânea sem lag.
+   * [PauseMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/PauseMenuController.cs) e [ConfirmationModal.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/ConfirmationModal.cs) compartilham a mesma pilha, restaurando automaticamente foco do `EventSystem` ao retornar do modal.
+3. **`SceneContext` por Cena (`PrototipoMove.Core`):**
+   * `00_Intro.unity` (`Intro`), `01_MainMenu.unity` (`MainMenu`) e `PrototipoMove.unity` (`Gameplay`) declaram seu contexto inicial explicitamente via [SceneContext.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SceneContext.cs).
+
+---
+
+## Item de Backlog #3 — Evolução da Camada de UI para Addressables (`com.unity.addressables`) *(Planejado para Telas Pesadas)*
+
+### Contexto
+Atualmente o `UIScreenRegistry` instancia e mantém em cache/pool no `UIRoot` as telas de alta frequência (`PauseMenu.prefab` e `ConfirmationModal.prefab`), garantindo tempo de abertura de **0ms** sem necessidade de pipeline de bundles durante a fase de produção/greybox.
+
+### Gatilho para Adoção Futura
+Instalar e integrar `com.unity.addressables` quando o projeto introduzir telas com alto peso de memória (ex.: mapas 4K, códex ilustrado, galeria ou árvores de habilidades com muitos sprites/atlases), mantendo:
+* **Cache/Pool residente no `UIRoot`** para telas de resposta imediata (`PauseMenu`, modais de sistema, HUD).
+* **Carregamento sob demanda via Addressables** (`AssetReferenceGameObject` + `InstantiateAsync` / `ReleaseInstance`) apenas para telas pesadas e esporádicas, plugável por um provider no `UIManager` sem reescrever `GameStateManager`, `InputManager`, `SceneContext` ou a lógica de pilha (`UIScreen`).

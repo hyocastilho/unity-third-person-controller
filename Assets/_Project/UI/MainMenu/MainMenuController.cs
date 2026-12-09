@@ -123,6 +123,9 @@ namespace PrototipoMove.UI.MainMenu
 
         private IEnumerator LoadPlaySceneRoutine()
         {
+            if (GameCore.Instance != null && GameCore.Instance.GameState != null)
+                GameCore.Instance.GameState.SetState(GameState.Loading);
+
             if (mainMenuPanel != null)
                 mainMenuPanel.SetInteractable(false);
 
@@ -137,6 +140,9 @@ namespace PrototipoMove.UI.MainMenu
             {
                 Debug.LogError($"[MainMenuController] Falha ao iniciar carregamento da cena '{playSceneName}'.");
                 _isTransitioning = false;
+
+                if (GameCore.Instance != null && GameCore.Instance.GameState != null)
+                    GameCore.Instance.GameState.SetState(GameState.MainMenu, force: true);
 
                 if (fadeOverlay != null)
                 {

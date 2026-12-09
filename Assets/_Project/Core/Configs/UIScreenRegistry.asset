@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17df2df505b73074bb051a1f1412a165, type: 3}
+  m_Name: UIScreenRegistry
+  m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.UI.UIScreenRegistry
+  screens:
+  - prefab: {fileID: 5262777144214082138, guid: 2d98959f583365444bc376d9e0621d83, type: 3}
+    prewarmOnBoot: 1
+    overrideSortingOrder: 1
+    sortingOrder: 100
+  - prefab: {fileID: 120356372058190418, guid: 66cf96bd4f8ff304fb793f2da1d7c233, type: 3}
+    prewarmOnBoot: 1
+    overrideSortingOrder: 1
+    sortingOrder: 200

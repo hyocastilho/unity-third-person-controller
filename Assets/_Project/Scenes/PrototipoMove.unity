@@ -344,6 +344,7 @@ MonoBehaviour:
   shoulderOffset: {x: 0.7, y: 0.8, z: -2.2}
   transitionSpeed: 6
   mouseSensitivity: 0.15
+  gamepadSensitivity: 140
   initialPitch: 10
   minPitch: -30
   maxPitch: 60
@@ -506,6 +507,51 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 480148252241008017, guid: 12eec7068970e374a9be567b7d468030, type: 3}
   m_PrefabInstance: {fileID: 1227755602548425143}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &604849709
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 604849711}
+  - component: {fileID: 604849710}
+  m_Layer: 0
+  m_Name: _SceneContext
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &604849710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 604849709}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2ef9597dd50624408ae063cdedac536, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Core.SceneContext
+  initialGameState: 2
+--- !u!4 &604849711
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 604849709}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &674505127 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1315056713424318770, guid: 209218a5330521142aebc5934bb22d09, type: 3}
@@ -1362,3 +1408,4 @@ SceneRoots:
   - {fileID: 760533711}
   - {fileID: 1602978561}
   - {fileID: 330585546}
+  - {fileID: 604849711}

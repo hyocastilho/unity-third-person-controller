@@ -1,16 +1,22 @@
 using System;
+using PrototipoMove.UI;
 using UnityEngine;
 
 namespace PrototipoMove.Core
 {
     [RequireComponent(typeof(FrameRateManager))]
     [RequireComponent(typeof(SettingsManager))]
+    [RequireComponent(typeof(InputManager))]
+    [RequireComponent(typeof(GameStateManager))]
     public class GameCore : MonoBehaviour
     {
         public static GameCore Instance { get; private set; }
 
         public FrameRateManager FrameRate { get; private set; }
         public SettingsManager Settings { get; private set; }
+        public InputManager Input { get; private set; }
+        public GameStateManager GameState { get; private set; }
+        public UIManager UI { get; private set; }
         public bool IsQuitting { get; private set; }
 
         /// <summary>
@@ -54,12 +60,20 @@ namespace PrototipoMove.Core
 
         private void InitializeSubsystems()
         {
-            // Ordem determinística: primeiro o controle de FPS, depois as configurações que o utilizam
+            // Ordem determinística: FPS, configurações, Input, GameState e UI persistente
             FrameRate = GetComponent<FrameRateManager>();
             Settings = GetComponent<SettingsManager>();
+            Input = GetComponent<InputManager>();
+            GameState = GetComponent<GameStateManager>();
+            UI = GetComponentInChildren<UIManager>(true);
 
             FrameRate.Initialize();
             Settings.Initialize(FrameRate);
+            Input.Initialize();
+            GameState.Initialize(Input);
+
+            if (UI != null)
+                UI.Initialize(GameState, Input);
         }
 
         /// <summary>

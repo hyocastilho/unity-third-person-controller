@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 namespace PrototipoMove.UI
 {
     [RequireComponent(typeof(UIPanel))]
-    public class ConfirmationModal : MonoBehaviour, ICancelHandler
+    public class ConfirmationModal : UIScreen, ICancelHandler
     {
         [Header("Referências do Modal")]
         [SerializeField] private RectTransform dialogCard;
@@ -23,17 +23,17 @@ namespace PrototipoMove.UI
         [SerializeField, Min(0.01f)] private float cardAnimDuration = 0.2f;
 
         public bool IsOpen { get; private set; }
+        public bool IsManagedByStack { get; set; }
 
-        private UIPanel _panel;
         private Action _onConfirm;
         private Action _onCancel;
         private bool _closeOnConfirm = true;
         private bool _isTransitioning;
         private Coroutine _cardAnimCoroutine;
 
-        private void Awake()
+        protected override void Awake()
         {
-            _panel = GetComponent<UIPanel>();
+            base.Awake();
             HideImmediate();
         }
 
@@ -70,6 +70,8 @@ namespace PrototipoMove.UI
             if (IsOpen)
                 return;
 
+            EnsurePanel();
+
             _onConfirm = onConfirm;
             _onCancel = onCancel;
             _closeOnConfirm = closeOnConfirm;
@@ -93,26 +95,67 @@ namespace PrototipoMove.UI
                 : (confirmButton != null ? confirmButton.gameObject : null);
 
             StartCardScaleAnimation(closedCardScale, 1f);
-            _panel.Show(defaultFocus);
+            Panel.Show(defaultFocus);
         }
 
         public void HideImmediate()
         {
+            EnsurePanel();
             StopCardAnimation();
             IsOpen = false;
             _isTransitioning = false;
             _onConfirm = null;
             _onCancel = null;
 
-            if (_panel != null)
-                _panel.SetVisibleImmediate(false, false);
+            if (Panel != null)
+                Panel.SetVisibleImmediate(false, false);
 
             if (dialogCard != null)
                 dialogCard.localScale = Vector3.one;
         }
 
+        public override void OnPush()
+        {
+            // A exibição e a animação do card são iniciadas explicitamente por Show(...)
+        }
+
+        public override void OnPop(Action onHidden = null)
+        {
+            if (IsOpen && !_isTransitioning)
+            {
+                _isTransitioning = true;
+                IsOpen = false;
+                _onConfirm = null;
+                _onCancel = null;
+
+                EnsurePanel();
+                StartCardScaleAnimation(1f, closedCardScale);
+                Panel.Hide(() =>
+                {
+                    _isTransitioning = false;
+                    onHidden?.Invoke();
+                });
+                return;
+            }
+
+            onHidden?.Invoke();
+        }
+
+        public override void OnPopImmediate()
+        {
+            HideImmediate();
+        }
+
+        public override void OnCancelRequested()
+        {
+            HandleCancelClicked();
+        }
+
         public void OnCancel(BaseEventData eventData)
         {
+            if (IsManagedByStack)
+                return;
+
             HandleCancelClicked();
         }
 
@@ -121,6 +164,7 @@ namespace PrototipoMove.UI
             if (!IsOpen || _isTransitioning)
                 return;
 
+            EnsurePanel();
             _isTransitioning = true;
             IsOpen = false;
 
@@ -131,7 +175,7 @@ namespace PrototipoMove.UI
             if (_closeOnConfirm)
             {
                 StartCardScaleAnimation(1f, closedCardScale);
-                _panel.Hide(() =>
+                Panel.Hide(() =>
                 {
                     _isTransitioning = false;
                     callback?.Invoke();
@@ -139,7 +183,7 @@ namespace PrototipoMove.UI
             }
             else
             {
-                _panel.SetInteractable(false);
+                Panel.SetInteractable(false);
                 _isTransitioning = false;
                 callback?.Invoke();
             }
@@ -150,6 +194,7 @@ namespace PrototipoMove.UI
             if (!IsOpen || _isTransitioning)
                 return;
 
+            EnsurePanel();
             _isTransitioning = true;
             IsOpen = false;
 
@@ -158,7 +203,7 @@ namespace PrototipoMove.UI
             _onCancel = null;
 
             StartCardScaleAnimation(1f, closedCardScale);
-            _panel.Hide(() =>
+            Panel.Hide(() =>
             {
                 _isTransitioning = false;
                 callback?.Invoke();
