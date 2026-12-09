@@ -1813,6 +1813,7 @@ GameObject:
   - component: {fileID: 1602978558}
   - component: {fileID: 1602978562}
   - component: {fileID: 1602978563}
+  - component: {fileID: 1602978564}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1901,6 +1902,19 @@ MonoBehaviour:
   sprintAnimSpeed: 1.4
   speedBlendRate: 10
   airborneGraceTime: 0.12
+--- !u!114 &1602978564
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1602978557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3162a6b8aef47a46813257f47423d91, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Player.PlayerVitals
+  config: {fileID: 11400000, guid: 48689f589ea5dd24d868131a8f774c3b, type: 2}
 --- !u!1 &1613749806
 GameObject:
   m_ObjectHideFlags: 0

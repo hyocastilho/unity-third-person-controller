@@ -17,11 +17,15 @@ namespace PrototipoMove.UI
         [SerializeField] private Transform screensContainer;
         [SerializeField] private UIScreenRegistry screenRegistry;
 
+        [Header("Camada Fixa de Gameplay (HUD)")]
+        [SerializeField] private PlayerHUDController playerHudPrefab;
+
         private readonly Dictionary<Type, UIScreen> _screenPool = new Dictionary<Type, UIScreen>();
         private readonly Stack<UIScreen> _screenStack = new Stack<UIScreen>();
 
         private GameStateManager _gameState;
         private InputManager _inputManager;
+        private PlayerHUDController _playerHudInstance;
         private int _lastActionFrame = -1;
         private bool _isTransitioningScreen;
         private bool _isInitialized;
@@ -51,6 +55,7 @@ namespace PrototipoMove.UI
             SceneManager.sceneLoaded += HandleSceneLoaded;
 
             PrewarmScreens();
+            InitializePlayerHud();
             EnsureSingleEventSystem();
             _isInitialized = true;
         }
@@ -67,6 +72,7 @@ namespace PrototipoMove.UI
                 _gameState.OnStateChanged -= HandleGameStateChanged;
 
             SceneManager.sceneLoaded -= HandleSceneLoaded;
+            _playerHudInstance = null;
             _isInitialized = false;
         }
 
@@ -228,6 +234,18 @@ namespace PrototipoMove.UI
                     CreateAndCacheScreen(entry);
                 }
             }
+        }
+
+        private void InitializePlayerHud()
+        {
+            if (playerHudPrefab == null || _playerHudInstance != null)
+                return;
+
+            // Instancia sob a raiz do _Core para manter o HUD em um Root Canvas isolado (sortingOrder = 10, sem GraphicRaycaster)
+            Transform hudParent = transform.parent != null ? transform.parent : transform;
+            _playerHudInstance = Instantiate(playerHudPrefab, hudParent, false);
+            _playerHudInstance.name = playerHudPrefab.name;
+            _playerHudInstance.Initialize(_gameState);
         }
 
         private T GetOrCreateScreen<T>() where T : UIScreen

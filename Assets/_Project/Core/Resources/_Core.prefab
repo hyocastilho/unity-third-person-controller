@@ -280,3 +280,4 @@ MonoBehaviour:
   persistentEventSystem: {fileID: 507365386132676554}
   screensContainer: {fileID: 9146994729183964793}
   screenRegistry: {fileID: 11400000, guid: 5afe34aff24b91c48a6084b889435f2b, type: 2}
+  playerHudPrefab: {fileID: 8357333324855534653, guid: ec554a4a6543bd148be9579519348614, type: 3}

@@ -84,3 +84,23 @@ Atualmente o `UIScreenRegistry` instancia e mantém em cache/pool no `UIRoot` as
 Instalar e integrar `com.unity.addressables` quando o projeto introduzir telas com alto peso de memória (ex.: mapas 4K, códex ilustrado, galeria ou árvores de habilidades com muitos sprites/atlases), mantendo:
 * **Cache/Pool residente no `UIRoot`** para telas de resposta imediata (`PauseMenu`, modais de sistema, HUD).
 * **Carregamento sob demanda via Addressables** (`AssetReferenceGameObject` + `InstantiateAsync` / `ReleaseInstance`) apenas para telas pesadas e esporádicas, plugável por um provider no `UIManager` sem reescrever `GameStateManager`, `InputManager`, `SceneContext` ou a lógica de pilha (`UIScreen`).
+
+---
+
+## Item de Backlog #4 — Evoluções Visuais do HUD e Prefab Oficial do Player
+
+### Base Atual Implementada
+* **Arquitetura MVP + Observer (`PrototipoMove.Player` / `PrototipoMove.UI`):**
+  * Dados desacoplados em [DefaultPlayerVitals.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Configs/DefaultPlayerVitals.asset) ([PlayerVitalsConfig.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerVitalsConfig.cs): `100 HP` / `25 Armor`).
+  * Model [PlayerVitals.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerVitals.cs) com regra de **escudo absorvente** (dano consome armadura antes do HP), eventos inteiros e reset estático em `SubsystemRegistration` (seguro para *Domain Reload* desativado).
+  * Presenter [PlayerHUDController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/HUD/PlayerHUDController.cs) e View [StatBarView.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/HUD/StatBarView.cs) em Root Canvas isolado (`sortingOrder = 10`, sem `GraphicRaycaster`, zero `LayoutGroup`, texto numérico GC-free via `SetText`), visível exclusivamente quando há `PlayerVitals` ativo **e** `GameState == Gameplay` (oculto no Pause, Menus e Cutscenes).
+
+### Próximas Evoluções Planejadas
+1. **Feedbacks Visuais de Combate no `StatBarView`:**
+   * Barra-fantasma de dano (*delayed damage trail*) com interpolação secundária.
+   * Flash curto de impacto ao sofrer dano ou quebra de escudo (`CurrentArmor == 0`).
+   * Indicador sutil de vida crítica (`HP <= 25%`) sem uso de `Animator` contínuo.
+2. **Fluxo de Morte / Respawn (`PlayerVitals.OnDied`):**
+   * Conectar `OnDied` ao `GameStateManager` (novo estado `GameOver` ou fluxo de respawn/checkpoint).
+3. **Extração do `Player` para Prefab (`Assets/_Project/Player/Prefabs/Player.prefab`):**
+   * Atualmente o `Player` reside diretamente na cena sandbox `PrototipoMove.unity` com arte temporária (`Hero_Ice`). Antes de criar a primeira fase linear oficial, consolidar `Player` como prefab único para reutilização limpa entre múltiplas cenas.

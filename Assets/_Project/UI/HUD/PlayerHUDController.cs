@@ -1,0 +1,156 @@
+using PrototipoMove.Core;
+using PrototipoMove.Player;
+using UnityEngine;
+
+namespace PrototipoMove.UI
+{
+    /// <summary>
+    /// Presenter do HUD do Player.
+    /// Conecta-se dinamicamente ao PlayerVitals ativo e exibe o Canvas somente durante GameState.Gameplay.
+    /// </summary>
+    [RequireComponent(typeof(Canvas))]
+    public class PlayerHUDController : MonoBehaviour
+    {
+        [Header("Referências do HUD")]
+        [SerializeField] private Canvas hudCanvas;
+        [SerializeField] private StatBarView healthBar;
+        [SerializeField] private StatBarView armorBar;
+
+        private GameStateManager _gameState;
+        private PlayerVitals _boundPlayer;
+        private bool _isPlayerBound;
+        private bool _isInitialized;
+
+        public bool IsVisible => hudCanvas != null && hudCanvas.enabled;
+
+        private void Awake()
+        {
+            if (hudCanvas == null)
+                hudCanvas = GetComponent<Canvas>();
+
+            if (hudCanvas != null)
+                hudCanvas.enabled = false;
+        }
+
+        public void Initialize(GameStateManager gameState)
+        {
+            if (_isInitialized)
+                return;
+
+            _gameState = gameState;
+
+            if (hudCanvas == null)
+                hudCanvas = GetComponent<Canvas>();
+
+            PlayerVitals.OnActivePlayerChanged += HandleActivePlayerChanged;
+
+            if (_gameState != null)
+                _gameState.OnStateChanged += HandleGameStateChanged;
+
+            _isInitialized = true;
+
+            BindPlayer(PlayerVitals.Active);
+            RefreshVisibility();
+        }
+
+        private void OnDestroy()
+        {
+            UnbindCurrentPlayer();
+            PlayerVitals.OnActivePlayerChanged -= HandleActivePlayerChanged;
+
+            if (_gameState != null)
+                _gameState.OnStateChanged -= HandleGameStateChanged;
+
+            _isInitialized = false;
+        }
+
+        private void HandleActivePlayerChanged(PlayerVitals activePlayer)
+        {
+            BindPlayer(activePlayer);
+        }
+
+        private void HandleGameStateChanged(GameState previousState, GameState currentState)
+        {
+            RefreshVisibility();
+        }
+
+        private void BindPlayer(PlayerVitals nextPlayer)
+        {
+            if (_isPlayerBound && _boundPlayer == nextPlayer)
+            {
+                RefreshVisibility();
+                return;
+            }
+
+            UnbindCurrentPlayer();
+
+            if (nextPlayer != null)
+            {
+                _boundPlayer = nextPlayer;
+                _boundPlayer.OnHealthChanged += HandleHealthChanged;
+                _boundPlayer.OnArmorChanged += HandleArmorChanged;
+                _isPlayerBound = true;
+
+                SyncAllImmediate();
+            }
+
+            RefreshVisibility();
+        }
+
+        private void UnbindCurrentPlayer()
+        {
+            if (!_isPlayerBound)
+                return;
+
+            if (!ReferenceEquals(_boundPlayer, null))
+            {
+                _boundPlayer.OnHealthChanged -= HandleHealthChanged;
+                _boundPlayer.OnArmorChanged -= HandleArmorChanged;
+            }
+
+            _boundPlayer = null;
+            _isPlayerBound = false;
+        }
+
+        private void HandleHealthChanged(int current, int max)
+        {
+            if (healthBar != null)
+                healthBar.SetValue(current, max, immediate: !IsVisible);
+        }
+
+        private void HandleArmorChanged(int current, int max)
+        {
+            if (armorBar != null)
+                armorBar.SetValue(current, max, immediate: !IsVisible);
+        }
+
+        private void SyncAllImmediate()
+        {
+            if (_boundPlayer == null)
+                return;
+
+            if (healthBar != null)
+                healthBar.SetValue(_boundPlayer.CurrentHealth, _boundPlayer.MaxHealth, immediate: true);
+
+            if (armorBar != null)
+                armorBar.SetValue(_boundPlayer.CurrentArmor, _boundPlayer.MaxArmor, immediate: true);
+        }
+
+        private void RefreshVisibility()
+        {
+            bool hasActivePlayer = _isPlayerBound && _boundPlayer != null && _boundPlayer.isActiveAndEnabled;
+            bool isGameplay = _gameState != null && _gameState.CurrentState == GameState.Gameplay;
+            bool shouldShow = hasActivePlayer && isGameplay;
+
+            if (hudCanvas == null || hudCanvas.enabled == shouldShow)
+                return;
+
+            hudCanvas.enabled = shouldShow;
+
+            if (shouldShow)
+            {
+                SyncAllImmediate();
+            }
+        }
+    }
+}
