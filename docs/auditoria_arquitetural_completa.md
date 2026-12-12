@@ -1,383 +1,362 @@
 # Auditoria Arquitetural e Técnica Completa — `PrototipoMove` (Unity 6.3 URP)
 
-**Engine / Pipeline:** Unity `6000.3.30f1` — Universal Render Pipeline (`17.3.0`) + Input System (`1.20.1`)  
-**Escopo Auditado:** 100% dos arquivos em `Assets/_Project`, `Assets/Settings`, `Assets/Pack_Heros`, `ProjectSettings`, `Packages/manifest.json` e estado ao vivo do Editor via Unity Pipeline (`porta 7800`).  
-**Integridade da Auditoria:** Somente leitura (`git status --short` limpo; zero arquivos, cenas, prefabs ou configurações alterados).
+**Versão do Documento:** 2.0 — Revisão de Pré-Produção ("Rumo ao Modelo Ouro")  
+**Base Auditada:** Commit `279e91e` (Pós-`v6` — Core D+E Enxuto, HUD MVP, Mini-Demo Linear, Combate Inicial e Game Over)  
+**Engine / Pipeline:** Unity `6000.3.30f1` · Universal Render Pipeline (`17.3.0`) · Input System (`1.20.1`) · uGUI / TextMeshPro (`2.0.0`) · Unity Pipeline (`1.0.1`)  
+**Console Ground Truth (Unity Editor ao vivo):** `compilationFailed: false` · `consoleErrors: 0` · `consoleWarnings: 0`  
+**Escopo Auditado:** 100% dos **31 scripts C#**, **3 cenas** (`00_Intro`, `01_MainMenu`, `PrototipoMove`), **9 Prefabs**, **5 ScriptableObjects**, `Packages/manifest.json`, `ProjectSettings`, `.gitignore` e `.gitattributes`.
 
-> [!NOTE]
-> **Transparência Metodológica (Regra 10):** A cena [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity) foi auditada **simultaneamente ao vivo no Unity Editor** (`unity command scene get_hierarchy` e `console status`, com `0` erros e `0` warnings) **e via leitura integral das 1.364 linhas de YAML serializado**. Para respeitar rigorosamente a trava de não alterar nem mesmo o estado aberto da sua sessão no Editor, as cenas [00_Intro.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/00_Intro.unity) (776 linhas) e [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity) (2.875 linhas) não foram abertas à força no Editor, mas lidas **100% linha a linha em `Force Text` YAML** com resolução cruzada de todos os `fileID` e `guid` contra `.meta`, Prefabs e código-fonte dos pacotes em `Library/PackageCache`.
+> [!IMPORTANT]
+> **Objetivo deste Documento:** Servir como referência técnica viva do `PrototipoMove`, separando com precisão:
+> 1. **O que evoluiu** desde a primeira auditoria (`v5`) até agora;
+> 2. **O retrato exato do que temos hoje** (arquitetura, pastas, Hierarchies, Inspectors, Prefabs e decisões C# aprovadas);
+> 3. **O que devemos corrigir e melhorar** (fundamentado na documentação oficial do Unity 6 e padrões Indie/AAA) para consolidar o projeto como um **Modelo Ouro de Pré-Projeto**;
+> 4. **O roteiro de execução** organizado em pacotes seguros de implementação.
 
 ---
 
-## A. Diagnóstico Geral
+# BLOCO 1 — EVOLUÇÃO DO PROJETO: DO QUE TINHA ANTES (`v5`) PARA O QUE TEMOS AGORA
 
-### Como o projeto está estruturado hoje
-O `PrototipoMove` encontra-se no estágio de **Fundação Arquitetural + Protótipo Vertical Inicial (v5)**, composto por **13 scripts C# autorais**, **3 cenas principais** (`00_Intro`, `01_MainMenu`, `PrototipoMove`), **3 prefabs autorais** (`_Core`, `Barrier_Prefab`, `Wall_Prefab`), **1 `ScriptableObject` de configuração** (`DefaultGameSettings`) e **1 pacote de terceiros** (`Assets/Pack_Heros`).
+## 1.1 Comparativo Direto de Escala e Maturidade
+
+| Dimensão | Auditoria Inicial (`v5`) | Estado Atual (Pós-`v6` / `279e91e`) | Evolução Alcançada |
+| :--- | :--- | :--- | :--- |
+| **Scripts C# Autorais** | `13` scripts | **`31` scripts** | +18 scripts modulares cobrindo Estado, Input, UI Stack, HUD MVP, Combate 3D e IA de teste. |
+| **Prefabs do Projeto** | `3` (`_Core`, `Wall`, `Barrier`) | **`9` Prefabs** | Adicionados `PauseMenu`, `ConfirmationModal`, `GameOverScreen`, `PlayerHUD`, `Enemy_Fire` e `Enemy_Rock`. |
+| **ScriptableObjects** | `1` (`DefaultGameSettings`) | **`5` ScriptableObjects** | Adicionados `UIScreenRegistry`, `DefaultPlayerVitals`, `Enemy_FireConfig` e `Enemy_RockConfig`. |
+| **Loop de Jogo** | Quebrado (`PrototipoMove` fora do Build, botões do menu só com `Debug.Log`) | **Loop Vertical Completo** | `00_Intro` → `01_MainMenu` → `PrototipoMove` → Vitória (`DemoEndTrigger`), Pausa (`PauseMenu`), Morte (`GameOverScreen`) e Saída limpa (`GameCore.RequestQuit`). |
+| **Sistema de Entrada** | Teclas físicas hardcoded (`Keyboard.current`/`Mouse.current`) e `Escape` preso na câmera | **`InputManager` Centralizado** | Action Maps `Player` e `UI` alternados automaticamente pelo `GameStateManager`, com suporte nativo a Teclado/Mouse + Gamepad. |
+| **Infraestrutura de UI** | `EventSystem` duplicado por cena (`DeselectOnBackgroundClick = 1`) e sem pilha de telas | **`UIRoot` + `EventSystem` Único + `UIStack` LIFO** | Cache/pool residente (abertura em 0ms), pré-aquecimento adiado para fora da `00_Intro` e restauração automática de foco para teclado/controle. |
+| **Controle de Versão** | `.gitignore` incompleto (`*.slnx` rastreado) e avisos constantes de `LF/CRLF` | **Git Padrão de Estúdio** | `.gitignore` completo para Unity 6 e `.gitattributes` unificando YAML/código em `LF` e blindando binários. |
+
+---
+
+## 1.2 Status de Resolução dos Problemas da Auditoria Anterior (`E.1` a `E.11`)
+
+| ID Anterior | Problema na `v5` | Status Atual | Como Foi Resolvido / O Que Resta |
+| :---: | :--- | :---: | :--- |
+| **E.1** | `PrototipoMove.unity` desabilitada no Build Settings e `MainMenuController` desconectado | **RESOLVIDO** | Cena habilitada (`enabled: 1`) em [EditorBuildSettings.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/EditorBuildSettings.asset#L14-L16) e transições assíncronas conectadas. |
+| **E.2** | Perda total de foco de teclado/controle no menu ao clicar no fundo (`DeselectOnBackgroundClick: 1`) | **RESOLVIDO** | `EventSystem` único movido para [_Core.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Resources/_Core.prefab#L78) com `m_DeselectOnBackgroundClick: 0`. |
+| **E.3** | `ThirdPersonCamera` ignora `cameraSensitivity` e `invertYAxis` do `SettingsManager` | **PENDENTE** | Continua desconectado (reclassificado no **Bloco 3 — Alto #2**). |
+| **E.4** | `CapsuleCollider` estáticos sem `Rigidbody` nos ossos animados de `Pack_Heros` | **MITIGADO / PENDENTE** | Como `Pack_Heros` é arte temporária e as queries de câmera/combate filtram exclusivamente a Layer `6 (Environment)`, não causa bugs funcionais hoje, mas os 14 colisores por esqueleto continuam ativos na Layer `Default` (**Bloco 3 — Baixo #8**). |
+| **E.5** | `InputSystem_Actions.inputactions` fora de `_Project` e ignorado por código e UI | **RESOLVIDO** | Movido para `Assets/_Project/Core/Input/`, integrado ao `InputManager` e ao `InputSystemUIInputModule` do `_Core`. *(Resta apenas ajustar a flag Project-wide Actions do Unity 6 — **Bloco 3 — Médio #4**).* |
+| **E.6** | Loop aéreo no pulo e oscilação de `!IsGrounded` em rampas/escadas | **RESOLVIDO** | `PlayerAnimator` recebeu `airborneGraceTime = 0.12s`, `IsGrounded` default `true`, Coyote Time (`0.10s`), Jump Buffer (`0.12s`), estado `Ice_Death` sem loop e rampa física invisível na escada (`Stairs_Ramp_Collider`). |
+| **E.7** | `Far Clip = 25m`, `Near Clip (0.3) > cameraRadius (0.25)` e colisão atravessando teto | **RESOLVIDO** | `Near = 0.1m`, `Far = 250m`, Fog `40–110m`, `SmoothDamp` vertical independente e anti-penetração em 4 estágios (`OverlapSphereNonAlloc` zero-GC) em [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs#L266-L411). |
+| **E.8** | Quebras de linha `\n` extras desalinhando `JOGAR` e `CRÉDITOS` em `01_MainMenu` | **RESOLVIDO** | Textos limpos e alinhados em `01_MainMenu.unity`. |
+| **E.9** | `MainMenuController` contornando `UIPanel` | **PARCIAL** | `MainMenuController` agora usa `UIPanel` para `MenuContainer`, mas manteve um `ConfirmationModal` local duplicado fora da `UIStack` (**Bloco 3 — Alto #1**). |
+| **E.10** | Pivô do `Player` na cintura (`y = 1.0`), sem `Tag: Player`, sem `Player.prefab` e `Floor` com `MeshCollider` | **PARCIAL** | Pivô corrigido para os pés (`y = 0`, `center = 0,1,0`, `radius = 0.35`) e `Tag: Player` aplicada! Resta extrair `Player.prefab`, trocar `MeshCollider` do `Floor` e marcar `Static` (**Bloco 3 — Médio #6 e Baixo #8**). |
+| **E.11** | `00_Intro` vulnerável a spikes de boot, falta de reset em singletons e `.gitignore` incompleto | **QUASE TOTAL** | `.gitignore`/`.gitattributes` resolvidos; `00_Intro` blindada (prewarm de UI adiado para fora de `Intro`, reset de `AudioListener.pause = false` em `GameCore.Awake`, espera de 1 frame pós-`Prepare` para WMF/Direct). Resta padronizar `SubsystemRegistration` nos singletons do `Core` (**Bloco 3 — Médio #5**). |
+
+---
+
+# BLOCO 2 — O QUE TEMOS HOJE (RETRATO EXATO DA ARQUITETURA ATUAL)
+
+## 2.1 Topologia Arquitetural Atual
 
 ```mermaid
 flowchart TD
     Boot["CoreBootstrapper (BeforeSceneLoad)"] -->|"Resources.Load('_Core')"| Core["_Core (DontDestroyOnLoad)"]
-    Core --> GC["GameCore"]
-    GC -->|"1º Initialize()"| FRM["FrameRateManager"]
-    GC -->|"2º Initialize(FrameRate)"| SM["SettingsManager"]
-    SM -->|"Fábrica"| CFG["DefaultGameSettings.asset"]
-    SM <-->|"JSON I/O"| JSON["persistentDataPath/settings.json"]
 
-    S0["00_Intro.unity (IntroManager)"] -->|"LoadScene('01_MainMenu')"| S1["01_MainMenu.unity (MainMenuController)"]
-    S0 -.->|"Lê masterVolume"| SM
-    S1 -.->|"Stub Debug.Log (Desconectado)"| S2["PrototipoMove.unity (disabled no Build!)"]
-
-    subgraph Gameplay ["PrototipoMove.unity"]
-        PM["PlayerMovement"] -->|"Move()"| CC["CharacterController"]
-        PA["PlayerAnimator"] -->|"Lê velocity / IsSprinting"| PM
-        PA -->|"Hashes"| AC["Player_AC.controller"]
-        TPC["ThirdPersonCamera"] -->|"Lê Transform, CC e IsSprinting"| PM
+    subgraph CorePrefab ["_Core (Persistente)"]
+        GC["GameCore"] --> FRM["FrameRateManager"]
+        GC --> SM["SettingsManager"]
+        GC --> IM["InputManager"]
+        GC --> GSM["GameStateManager"]
+        GC --> UIM["UIManager (UIRoot)"]
+        ES["EventSystem Único (InputSystemUIInputModule)"]
     end
 
-    SM -. "FALTA CONEXÃO (cameraSensitivity / invertYAxis)" .-x TPC
-    IA["InputSystem_Actions.inputactions"] -. "IGNORADO (Polling direto Keyboard/Mouse)" .-x PM
-    IA -. "IGNORADO" .-x TPC
+    SM -->|"Fábrica"| GSC["DefaultGameSettings.asset"]
+    SM <-->|"JSON"| SAVE["persistentDataPath/settings.json"]
+    IM -->|"Action Maps: Player / UI"| IAA["InputSystem_Actions.inputactions"]
+    ES --> IAA
+    GSM -->|"Alterna Maps, Cursor e TimeScale"| IM
+    UIM -->|"Catálogo Cache/Pool"| REG["UIScreenRegistry.asset"]
+    UIM -->|"Stack LIFO"| SCREENS["PauseMenu / ConfirmationModal / GameOverScreen"]
+    UIM -->|"Root Canvas Isolado (Order 10)"| HUD["PlayerHUDController + StatBarView"]
+
+    subgraph Scenes ["Fluxo de Cenas (SceneContext em Todas)"]
+        S0["00_Intro.unity (State: Intro)"] -->|"LoadScene"| S1["01_MainMenu.unity (State: MainMenu)"]
+        S1 -->|"LoadSceneAsync"| S2["PrototipoMove.unity (State: Gameplay)"]
+    end
+
+    subgraph Gameplay ["PrototipoMove.unity"]
+        PM["PlayerMovement"] --> CC["CharacterController"]
+        PA["PlayerAnimator"] --> PM
+        PV["PlayerVitals (IDamageable)"] -->|"Config"| PVC["DefaultPlayerVitals.asset"]
+        TPC["ThirdPersonCamera"] --> PM
+        EN["TestEnemyController (Fire / Rock)"] -->|"Config"| EC["EnemyConfig.asset"]
+        EN -->|"3D LoS + Cone + SphereCast"| CVU["CombatValidationUtility"]
+        EN -->|"ApplyDamage"| PV
+        DET["DemoEndTrigger"] -->|"ShowConfirmation"| UIM
+    end
+
+    PV -->|"OnHealthChanged / OnArmorChanged"| HUD
+    PV -->|"OnDied -> GameState.GameOver"| UIM
+    S1 -. "DUPLICIDADE: Usa ConfirmationModal local!" .-> S1
+    SM -. "DESCONECTADO: cameraSensitivity / invertYAxis" .-x TPC
 ```
 
-### Nível de Maturidade Arquitetural Identificado
-**Classificação:** **Intermediário-Alto em intenção e disciplina de código / Inicial-Intermediário em integração sistêmica e higiene de produção 3D.**
+---
 
-O código C# autoral demonstra **cuidados raros em protótipos iniciais** — amortecimento exponencial independente de FPS (`1f - Mathf.Exp(-speed * dt)`), hashes estáticos no `Animator`, uso consistente de `Time.unscaledDeltaTime` em UI, corte de `Update` ocioso em `MenuButtonAnimator` para não sujar o Canvas, proteção contra teto no `CharacterController` e máquina de estados defensiva com timeouts/failsafes no `IntroManager`.
+## 2.2 Estrutura Atual de Pastas em `Project` (`Assets/`)
 
-Por outro lado, a auditoria profunda revelou **desconexões estruturais importantes entre sistemas que já foram criados para conversar entre si** (ex.: `SettingsManager` modela sensibilidade e inversão Y, mas `ThirdPersonCamera` os ignora; `InputSystem_Actions.inputactions` está registrado no projeto, mas todos os scripts fazem polling hardcoded de teclado/mouse; `UIPanel` está anexado aos painéis do menu, mas `MainMenuController` o contorna), além de **problemas concretos de física/renderização/build** (`PrototipoMove.unity` desmarcada no Build Settings, 13 `CapsuleCollider` estáticos animados por frame nos ossos de `Hero_Ice`, `far clip plane = 25m` menor que o piso de `50m`, e perda total de foco de teclado/controle no menu ao clicar no fundo).
+Toda a produção autoral encontra-se isolada dentro de `Assets/_Project/` seguindo organização **Feature-Based**:
+
+```text
+Assets/
+├── _Project/
+│   ├── Art/
+│   │   ├── Materials/          (M_Demo_Accent.mat, M_Graybox_Floor.mat)
+│   │   └── Textures/           (T_Graybox_Grid_Dark.png)
+│   ├── Camera/
+│   │   ├── Configs/            [VAZIA — aguardando ThirdPersonCameraConfig]
+│   │   └── Scripts/            (ThirdPersonCamera.cs)
+│   ├── Core/
+│   │   ├── Configs/            (DefaultGameSettings.asset, UIScreenRegistry.asset)
+│   │   ├── Input/              (InputSystem_Actions.inputactions)
+│   │   ├── Prefabs/            [VAZIA — _Core.prefab reside em Resources/]
+│   │   ├── Resources/          (_Core.prefab)
+│   │   └── Scripts/            (12 scripts: CoreBootstrapper, GameCore, FrameRateManager,
+│   │                            SettingsManager, SettingsData, GameSettingsConfig,
+│   │                            InputManager, GameState, GameStateManager, SceneContext,
+│   │                            IDamageable, CombatValidationUtility, DemoEndTrigger*)
+│   ├── Enemies/
+│   │   ├── Animations/         (Enemy_Fire_AC.controller, Enemy_Rock_AC.controller)
+│   │   ├── Configs/            (Enemy_FireConfig.asset, Enemy_RockConfig.asset)
+│   │   ├── Prefabs/            (Enemy_Fire.prefab, Enemy_Rock.prefab)
+│   │   └── Scripts/            (EnemyConfig.cs, TestEnemyController.cs)
+│   ├── Environment/            (Barrier_Prefab.prefab, Wall_Prefab.prefab)
+│   ├── Interactables/          [VAZIA — DemoEndTrigger.cs está em Core/Scripts/]
+│   ├── Player/
+│   │   ├── Animations/         (Player_AC.controller)
+│   │   ├── Configs/            (DefaultPlayerVitals.asset)
+│   │   ├── Prefabs/            [VAZIA — Player ainda instanciado direto na cena]
+│   │   └── Scripts/            (PlayerMovement.cs, PlayerAnimator.cs,
+│   │                            PlayerVitals.cs, PlayerVitalsConfig.cs)
+│   ├── Scenes/                 (00_Intro.unity, 01_MainMenu.unity, PrototipoMove.unity)
+│   ├── Settings/               (PC_RPAsset, PC_Renderer, Mobile_RPAsset, Mobile_Renderer,
+│   │                            DefaultVolumeProfile, SampleSceneProfile, URPGlobalSettings)
+│   └── UI/
+│       ├── HUD/                (PlayerHUDController.cs, StatBarView.cs, Prefabs/PlayerHUD.prefab)
+│       ├── Intro/              (IntroManager.cs, Media/PsStudio.mp4, Actv.mp4, RAGE.png)
+│       ├── MainMenu/           (MainMenuController.cs, MenuButtonAnimator.cs*)
+│       └── Shared/             (UIManager.cs, UIScreen.cs, UIScreenRegistry.cs, UIPanel.cs,
+│                                ConfirmationModal.cs, PauseMenuController.cs, GameOverScreenController.cs,
+│                                Prefabs/ConfirmationModal.prefab, PauseMenu.prefab, GameOverScreen.prefab)
+├── Pack_Heros/                 (Pacote 3D temporário para prototipação/graybox)
+└── TextMesh Pro/               (Recursos essenciais do TMP)
+```
 
 ---
 
-## B. Análise Individual das Três Cenas (Hierarchies & Inspectors)
+## 2.3 Retrato Atual das 3 Cenas e dos 9 Prefabs (Hierarchies & Inspectors)
 
-### 1. Cena `00_Intro` — [00_Intro.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/00_Intro.unity)
-* **Build Settings:** Habilitada (`enabled: 1`, índice `0`).
-* **Finalidade:** Exibir sequência de abertura (2 vídeos MP4 + 1 imagem estática) com transições de fade e carregar `01_MainMenu`.
+### A. Infraestrutura Persistente — [_Core.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Resources/_Core.prefab)
+- **`_Core`** (`Layer 0: Default`): `GameCore`, `FrameRateManager` (`60 FPS`, `VSync Off`), `SettingsManager` (`DefaultGameSettings`), `InputManager` (`InputSystem_Actions`), `GameStateManager`.
+  - **`├── EventSystem`** (`Layer 0`): `EventSystem` + `InputSystemUIInputModule` (`m_ActionsAsset = InputSystem_Actions`, `m_DeselectOnBackgroundClick = 0`).
+  - **`└── UIRoot`** (`Layer 5: UI`): `Canvas` (`Screen Space - Overlay`, `sortingOrder = 100`), `CanvasScaler` (`1920×1080`, `Match = 0.5`), `UIManager` (`screenRegistry = UIScreenRegistry`, `playerHudPrefab = PlayerHUD`, `deathScreenDelay = 1.6s`).
+- **Comportamento atual no boot:** Se o jogo inicia em `GameState.Intro` (`00_Intro`), nenhum prefab de UI é instanciado durante a abertura dos vídeos. Assim que o estado muda para `MainMenu` ou `Gameplay`, o `UIManager` instancia e cacheia `PauseMenu` (`order 100`), `GameOverScreen` (`order 150`), `ConfirmationModal` (`order 200`) sob `UIRoot`, e `PlayerHUD` (`order 10`) como Root Canvas irmão sob `_Core`.
 
-#### Hierarchy Completa e Componentes
-| Caminho na Hierarchy | Ativo | Layer / Tag | Componentes | Papel Arquitetural |
-| :--- | :---: | :---: | :--- | :--- |
-| `Main Camera` | Sim | `Default` / `MainCamera` | `Transform`, `Camera`, `AudioListener`, `UniversalAdditionalCameraData` | Câmera de fundo sólido preto (`ClearFlags: Solid Color`, RGB `0,0,0`). |
-| `Canvas` | Sim | `UI` / `Untagged` | `RectTransform`, `Canvas` (`Screen Space - Overlay`), `CanvasScaler` (`Scale With Screen Size`, `1920×1080`, `Match: 0.5`), `GraphicRaycaster` | Raiz visual da introdução. |
-| `├── VideoDisplay` | **Não** | `UI` / `Untagged` | `RectTransform` (stretch full), `CanvasRenderer`, `RawImage` (`RaycastTarget: 0`) | Recebe `VideoPlayer.texture` sob demanda. |
-| `├── LogoDisplay` | **Não** | `UI` / `Untagged` | `RectTransform` (centro, `800×450`), `CanvasRenderer`, `Image` (`RaycastTarget: 0`, `PreserveAspect: 0` no YAML) | Exibe sprites estáticos da sequência. |
-| `└── FadeOverlay` | Sim | `UI` / `Untagged` | `RectTransform` (stretch full), `CanvasRenderer`, `Image` (preto `a=1`, `RaycastTarget: 0`) | Cortina preta de fade-in/fade-out (último filho = renderiza por cima). |
-| `EventSystem` | Sim | `Default` / `Untagged` | `Transform`, `EventSystem`, `InputSystemUIInputModule` | Infraestrutura de eventos de UI (ociosa nesta cena, pois não há interação). |
-| `IntroManager` | Sim | `Default` / `Untagged` | `Transform`, `VideoPlayer`, `IntroManager` | Orquestrador da sequência e transição de cena. |
+### B. Cena `00_Intro` — [00_Intro.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/00_Intro.unity) (Build Index `0`, Habilitada)
+- **`Main Camera`**: `Solid Color` preto, `AudioListener`, `PostProcessing: 0`.
+- **`Canvas`** (`Screen Space - Overlay`, `1920×1080`, `GraphicRaycaster`):
+  - `VideoDisplay` (`RawImage`, inicia inativo, `RaycastTarget: 0`)
+  - `LogoDisplay` (`Image`, inicia inativo, `RaycastTarget: 0`)
+  - `FadeOverlay` (`Image` preta `alpha = 1`, ativo, `RaycastTarget: 0`)
+- **`IntroManager`**: `VideoPlayer` (`APIOnly`, `Direct`, `SkipOnDrop: 1`, `WaitForFirstFrame: 1`, `UnscaledGameTime`) + `IntroManager` (`PsStudio.mp4` → `Actv.mp4` → `RAGE.png`, `requiredStableFrames: 8`, `maxStableDeltaTime: 0.033`, `warmupTimeout: 2s`, `nextSceneName: "01_MainMenu"`).
+- **`_SceneContext`**: `initialGameState = Intro (0)`.
 
-#### Inspeção Minuciosa dos Inspectors (`00_Intro`)
-* **`IntroManager`:**
-  * Todas as referências (`videoDisplay`, `logoDisplay`, `fadeOverlay`) estão corretamente atribuídas; zero referências quebradas.
-  * `introSequence` (3 itens):
-    1. `Video`: `PsStudio.mp4` (`18,97 MB`, transcode H.264 `1920×1080` ativo no `.meta`).
-    2. `Video`: `Actv.mp4` (`2,68 MB`, transcode H.264 `1920×1080` ativo no `.meta`).
-    3. `Image`: `RAGE_0` ([RAGE.png](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Intro/Media/RAGE.png), `600×600`), `imageDuration: 2.5s`.
-  * Valores serializados vs. padrão do script: `delayBetweenItems` está em **`0.5s`** na cena (no script o default é `0.3f`); `fadeInDuration: 0.8`, `fadeOutDuration: 0.8`, `requiredStableFrames: 5`, `maxStableDeltaTime: 0.05`, `warmupTimeout: 1.5`, `videoPrepareTimeout: 5`, `nextSceneName: "01_MainMenu"`.
-  * `m_EditorClassIdentifier` serializado como `Assembly-CSharp::IntroManager` (resquício anterior à adição do namespace `PrototipoMove.UI.Intro`, inofensivo pois a Unity resolve pelo GUID do script, mas indica que a cena não foi re-serializada após o namespace).
-* **`VideoPlayer`:** `RenderMode: APIOnly (4)`, `AudioOutputMode: Direct (2)`, `PlayOnAwake: 0`, `SkipOnDrop: 1`, `WaitForFirstFrame: 1`, `Looping: 0`, `TimeUpdateMode: UnscaledGameTime (2)`. Coerente e alinhado às regras do projeto.
-* **Observações de Inspector em `00_Intro`:**
-  * `Main Camera` renderiza todas as 32 layers (`m_CullingMask: Everything`), com `m_RenderShadows: 1`, `m_HDR: 1` e `m_AllowMSAA: 1` em uma cena 100% `Screen Space - Overlay` sem objetos 3D.
-  * `Canvas` possui `GraphicRaycaster` ativo e um `EventSystem` na cena, embora `00_Intro` não tenha nenhum elemento clicável nem sistema de "Pular Intro".
-  * `LogoDisplay` está com `m_PreserveAspect: 0` no Inspector, sendo sobrescrito para `true` via código no `Awake()` de `IntroManager`.
+### C. Cena `01_MainMenu` — [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity) (Build Index `1`, Habilitada)
+- **`Main Camera`**: `Solid Color` `#0E1117`, `AudioListener`, `PostProcessing: 0`.
+- **`Canvas`** (`Screen Space - Overlay`, `1920×1080`, `GraphicRaycaster`):
+  - `Background` (`Image` `#0E1117`, `RaycastTarget: 0`)
+  - `TitleText` (`TextMeshProUGUI` `"Game Development"`, `RaycastTarget: 0`)
+  - `MenuContainer` (`VerticalLayoutGroup`, sub-`Canvas`, `GraphicRaycaster`, `CanvasGroup`, `UIPanel` com `defaultSelectedObject = Btn_Play`) → `Btn_Play`, `Btn_Options`, `Btn_Credits`, `Btn_Quit` (cada botão com `MenuButtonAnimator` + `GlowOverlay`, `AccentBar`, `Label`).
+  - `OptionsPanel` e `CreditsPanel` (sub-`Canvas` + `GraphicRaycaster` desabilitados, `UIPanel` pronto para expansão).
+  - `FadeOverlay` (`Image` preta, `RaycastTarget: 0`).
+  - `ConfirmationModal` *(instância local de Prefab — duplicada em relação ao `_Core`, ver Bloco 3 — Alto #1)*.
+- **`MainMenuController`**: `playSceneName = "PrototipoMove"`, durações de fade configuráveis.
+- **`_SceneContext`**: `initialGameState = MainMenu (1)`.
 
----
-
-### 2. Cena `01_MainMenu` — [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity)
-* **Build Settings:** Habilitada (`enabled: 1`, índice `1`).
-* **Finalidade:** Menu principal com navegação híbrida Teclado/Controle/Mouse e estrutura preparada para subpainéis (`OptionsPanel`, `CreditsPanel`).
-
-#### Hierarchy Completa e Componentes
-| Caminho na Hierarchy | Ativo | Layer / Tag | Componentes | Papel Arquitetural |
-| :--- | :---: | :---: | :--- | :--- |
-| `Main Camera` | Sim | `Default` / `MainCamera` | `Transform`, `Camera` (`Solid Color` `#0E1117`), `AudioListener`, `UniversalAdditionalCameraData` | Fundo escuro da cena de menu. |
-| `Canvas` | Sim | `UI` / `Untagged` | `RectTransform`, `Canvas` (`Screen Space - Overlay`), `CanvasScaler` (`1920×1080`, `Match: 0.5`), `GraphicRaycaster` | Canvas raiz do menu. |
-| `├── Background` | Sim | `UI` / `Untagged` | `RectTransform` (stretch full), `CanvasRenderer`, `Image` (`#0E1117`, `RaycastTarget: 0`) | Fundo sólido em UI (mesma cor da câmera). |
-| `├── TitleText` | Sim | `UI` / `Untagged` | `RectTransform` (top-left `160, -140`, `800×120`), `CanvasRenderer`, `TextMeshProUGUI` (`"Game Development"`, size `72`) | Título provisório do jogo. |
-| `├── MenuContainer` | Sim | `UI` / `Untagged` | `RectTransform` (`420×360`), `VerticalLayoutGroup` (`Spacing: 18`), `CanvasGroup`, `Canvas` (sub-canvas), `GraphicRaycaster`, `UIPanel` | Painel de botões principais. |
-| `│   ├── Btn_Play` | Sim | `UI` / `Untagged` | `RectTransform` (`h=64`), `CanvasRenderer`, `Image`, `Button` (`Transition: None`), `MenuButtonAnimator` | Botão Jogar (`GlowOverlay`, `AccentBar`, `Label`). |
-| `│   ├── Btn_Options` | Sim | `UI` / `Untagged` | `RectTransform` (`h=64`), `CanvasRenderer`, `Image`, `Button` (`Transition: None`), `MenuButtonAnimator` | Botão Opções (`GlowOverlay`, `AccentBar`, `Label`). |
-| `│   ├── Btn_Credits` | Sim | `UI` / `Untagged` | `RectTransform` (`h=64`), `CanvasRenderer`, `Image`, `Button` (`Transition: None`), `MenuButtonAnimator` | Botão Créditos (`GlowOverlay`, `AccentBar`, `Label`). |
-| `│   └── Btn_Quit` | Sim | `UI` / `Untagged` | `RectTransform` (`h=64`), `CanvasRenderer`, `Image`, `Button` (`Transition: None`), `MenuButtonAnimator` | Botão Sair (`GlowOverlay`, `AccentBar`, `Label`). |
-| `├── OptionsPanel` | Sim | `UI` / `Untagged` | `RectTransform` (stretch full), `Canvas` (`enabled: 0`), `GraphicRaycaster` (`enabled: 0`), `CanvasGroup` (`alpha: 0`), `UIPanel` | Subpainel vazio reservado para Opções. |
-| `├── CreditsPanel` | Sim | `UI` / `Untagged` | `RectTransform` (stretch full), `Canvas` (`enabled: 0`), `GraphicRaycaster` (`enabled: 0`), `CanvasGroup` (`alpha: 0`), `UIPanel` | Subpainel vazio reservado para Créditos. |
-| `└── FadeOverlay` | Sim | `UI` / `Untagged` | `RectTransform` (stretch full), `CanvasRenderer`, `Image` (preto `a=1`, `RaycastTarget: 0`) | Cortina de fade-in inicial (desativada ao fim do fade). |
-| `EventSystem` | Sim | `Default` / `Untagged` | `Transform`, `EventSystem`, `InputSystemUIInputModule` | Processamento de navegação e ponteiro. |
-| `MainMenuController` | Sim | `Default` / `Untagged` | `Transform`, `MainMenuController` | Controlador de entrada na cena e cliques dos botões. |
-
-#### Inspeção Minuciosa dos Inspectors (`01_MainMenu`)
-1. **Quebras de linha ocultas nos textos dos botões (`TextMeshProUGUI.m_text`):**
-   * `Btn_Play/Label` ([01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L179-L181)): serializado como `'JOGAR\n\n'` (**duas quebras de linha no final**).
-   * `Btn_Credits/Label` ([01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L2257)): serializado como `"CRÉDITOS\n"` (**uma quebra de linha no final**).
-   * `Btn_Options/Label` (`"OPÇÕES"`) e `Btn_Quit/Label` (`"SAIR"`): sem quebras de linha.
-   * Como os 4 textos usam `m_VerticalAlignment: 512` (Middle), as linhas vazias extras deslocam `JOGAR` e `CRÉDITOS` verticalmente para cima dentro do botão de `64px`.
-2. **`EventSystem` + `InputSystemUIInputModule`:**
-   * `EventSystem.m_FirstSelected: {fileID: 0}` ([01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L1847)).
-   * `InputSystemUIInputModule.m_DeselectOnBackgroundClick: 1` ([01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L1831)).
-   * `m_ActionsAsset` aponta para `DefaultInputActions` interno do pacote Input System (`guid: ca9f5fa9...`), ignorando [InputSystem_Actions.inputactions](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/InputSystem_Actions.inputactions) do projeto.
-3. **Botões duplicados manualmente na cena (ausência de Prefab de botão):**
-   * Os 4 botões (`16` GameObjects no total) são cópias manuais de cena, não instâncias de um Prefab `MenuButton.prefab`. Qualquer ajuste visual de layout, fonte ou parâmetros do `MenuButtonAnimator` exige editar 4 objetos separadamente.
-   * Todos os 4 `Button` usam `m_Transition: 0 (None)` (correto, pois `MenuButtonAnimator` controla o visual) e `m_Navigation.m_Mode: 3 (Automatic)` com `m_WrapAround: 0` (para listas verticais de menu, `Vertical` explícito ou com `Wrap Around` evita saltos acidentais de foco quando novos elementos laterais entrarem na tela).
-4. **Descompasso entre `UIPanel` e `MainMenuController`:**
-   * `MenuContainer` tem `UIPanel` configurado com `defaultSelectedObject: Btn_Play` (`fadeDuration: 0.25`), mas `MainMenuController` não tem referência para `UIPanel` — referencia apenas `menuCanvasGroup` diretamente e não referencia `OptionsPanel` nem `CreditsPanel` ainda.
+### D. Cena `PrototipoMove` — [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity) (Build Index `2`, Habilitada)
+- **`Lighting`**: `Directional Light` + `Global Volume` (`SampleSceneProfile`).
+- **`_SceneContext`**: `initialGameState = Gameplay (2)`.
+- **`Environment`**:
+  - `Floor` (`Layer 6: Environment`, `MeshCollider` `50m × 50m`).
+  - `Level_Circuit`: `Start_Zone/Start_Pad`, `Barrier_Prefab` (×4), `Wall_Prefab` (×3 formando corredor com teto), `Test_Stairs_Step025` (`Step_01` a `Step_06` + `Stairs_Ramp_Collider` invisível a `30.96°` na `Layer 6`), `Test_Ramp_25deg` (`Ramp_Surface` + `Ramp_Platform` a `y ≈ 2.98m` na `Layer 6`).
+- **`Main Camera`**: `Camera` (`Near: 0.1`, `Far: 250`, `PostProcessing: 1`, `SMAA`), `AudioListener`, `ThirdPersonCamera` (`target = Player`, `collisionLayers = Environment (64)`, `cameraRadius = 0.25`, `collisionBuffer = 0.08`).
+- **`Player`** (`Tag: Player`, `Layer 0: Default`, pivô nos pés `y = 0`): `CharacterController` (`r = 0.35`, `h = 2`, `center = 0,1,0`, `skin = 0.04`), `PlayerMovement`, `PlayerAnimator`, `PlayerVitals` (`DefaultPlayerVitals.asset`) + filho `Hero_Ice` (`localPos.y = -0.04`, `Player_AC.controller`, `ApplyRootMotion = 0`).
+- **`Enemies`**: instâncias de `Enemy_Fire.prefab` (saída do corredor, `15` dano) e `Enemy_Rock.prefab` (plataforma superior, `25` dano), ambos com `CharacterController` + `TestEnemyController` + `EnemyConfig` (`obstacleLayers = Environment (64)`).
+- **`Interactables`**: `DemoGoalTrigger` (`BoxCollider` trigger + `DemoEndTrigger` + portal visual).
+- **`--- GAMEPLAY ---`**: objeto vazio solto na raiz *(ver Bloco 3 — Baixo #11)*.
 
 ---
 
-### 3. Cena `PrototipoMove` — [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity)
-* **Build Settings:** **DESABILITADA (`enabled: 0`)** em [EditorBuildSettings.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/EditorBuildSettings.asset#L14-L16)!
-* **Finalidade:** Arena graybox 3D para prototipação de movimentação em 3ª pessoa, sprint, pulo, animações e câmera dupla (TPC / Over-the-Shoulder) com colisão.
+## 2.4 Decisões de Código C#, Bibliotecas e APIs Já Consolidadas (O Que Preservar)
 
-#### Hierarchy Completa e Componentes (Confirmada ao Vivo + YAML)
-| Caminho na Hierarchy | Ativo | Layer / Tag | Static | Componentes | Papel Arquitetural |
-| :--- | :---: | :---: | :---: | :--- | :--- |
-| `Lighting` | Sim | `Default` / `Untagged` | `0` | `Transform` | Agrupador de iluminação/pós-processamento. |
-| `├── Directional Light` | Sim | `Default` / `Untagged` | `0` | `Transform`, `Light` (`Intensity: 2`, `5000K`, `Soft Shadows`), `UniversalAdditionalLightData` | Luz direcional principal. |
-| `└── Global Volume` | Sim | `Default` / `Untagged` | `0` | `Transform`, `Volume` (`sharedProfile: SampleSceneProfile`) | Pós-processamento URP (Tonemapping ACES/Neutral, Bloom `0.25`, Vignette `0.2`). |
-| `Environment` | Sim | `Default` / `Untagged` | `0` | `Transform` | Agrupador da geometria do nível. |
-| `├── Level_Circuit` | Sim | `Default` / `Untagged` | `0` | `Transform` | Sub-agrupador de obstáculos de teste. |
-| `│   ├── Barrier_Prefab` (×4) | Sim | `Environment (6)` | `0` | Instâncias de [Barrier_Prefab.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Environment/Barrier_Prefab.prefab) (`MeshFilter`, `MeshRenderer`, `BoxCollider`) | Barreiras baixas (`4×1×1m`) de colisão/salto. |
-| `│   └── Wall_Prefab` (×3) | Sim | `Environment (6)` | `0` | Instâncias de [Wall_Prefab.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Environment/Wall_Prefab.prefab) (`MeshFilter`, `MeshRenderer`, `BoxCollider`) | Paredes e teto (`Wall_Prefab (2)` rotacionado `90°` em X a `y=3.75m` para testar teto!). |
-| `└── Floor` | Sim | `Environment (6)` | `0` | `Transform` (`Scale: 5,1,5`), `MeshFilter` (Plane), `MeshRenderer` (`M_Graybox_Floor`), `MeshCollider` (`Convex: 0`) | Piso plano de `50m × 50m`. |
-| `Interactables` | Sim | `Default` / `Untagged` | `0` | `Transform` | Container vazio para futuros interagíveis. |
-| `--- GAMEPLAY ---` | Sim | `Default` / `Untagged` | `0` | `Transform` | Objeto divisor vazio na raiz (inconsistente com o padrão de pastas de `Lighting`/`Environment`). |
-| `Player` | Sim | `Default (0)` / **`Untagged`** | `0` | `Transform` (`0, 1, 0`), `CharacterController` (`h=2, r=0.5, skin=0.08, center=0,0,0`), `PlayerMovement`, `PlayerAnimator` | Objeto raiz do jogador (não é Prefab). |
-| `└── Hero_Ice` (Prefab) | Sim | `Default (0)` / `Untagged` | `0` | Instância de [Hero_Ice.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/Pack_Heros/Prefabs/Hero_Ice.prefab) (`localPos.y = -1.08`), contendo `Hero_Ice_Body` (`Animator`) + `Char_ice_armature` (**13 `CapsuleCollider` ativos nos ossos!**) + `Char_ice_mesh` (`SkinnedMeshRenderer`) | Modelo visual e esqueleto animado do personagem. |
-| `Main Camera` | Sim | `Default` / `MainCamera` | `0` | `Transform`, `Camera` (`FOV: 60`, `Near: 0.3`, **`Far: 25`**), `AudioListener`, `UniversalAdditionalCameraData` (`PostProcessing: 1`, `SMAA`), `ThirdPersonCamera` | Câmera 3ª pessoa com colisão, bob e FOV dinâmico. |
+Após leitura integral dos **31 scripts C#**, estas escolhas técnicas já atendem padrão profissional Indie/AAA e **devem ser preservadas**:
 
-#### Inspeção Minuciosa dos Inspectors (`PrototipoMove`)
-* **Divergência entre defaults de código e valores serializados em `ThirdPersonCamera`:**
-  * `initialPitch`: `10` na cena vs. `0f` no script.
-  * `cameraRadius`: `0.25` na cena vs. `0.35f` no script *(nota: `near clip plane` da câmera é `0.3` — maior que `cameraRadius: 0.25`! Em ângulos rasos contra paredes, o plano near de `0.3m` pode atravessar a parede por `5cm` antes da esfera de `0.25m` colidir!)*.
-  * `sprintBobFrequency`: `14` na cena vs. `6.5f` no script; `bobSmoothSpeed`: `10` na cena vs. `8f` no script.
-  * `collisionLayers`: `64` (`1 << 6`, exclusivamente layer `Environment`).
-* **Overrides na instância `Hero_Ice`:**
-  * `m_LocalPosition.y = -1.08`, `Animator.m_Controller = Player_AC`, `Animator.m_ApplyRootMotion = 0` (excelente override: no prefab original `Hero_Ice.prefab` o `m_ApplyRootMotion` estava `1`, o que causaria drift da malha em relação ao `CharacterController`).
-  * Porém, **nenhum override desativou os 13 `CapsuleCollider` internos dos ossos `CC_Base_*`**.
-* **Inconsistência de Organização na Raiz:** `Lighting`, `Environment` e `Interactables` funcionam como *containers pais*, enquanto `--- GAMEPLAY ---` é um *separador vazio* com `Player` e `Main Camera` soltos na raiz.
+1. **Zero GC por Frame nos Loops Críticos (`Update` / `LateUpdate`):**
+   - Nenhum script autoral faz `new` de classes gerenciadas, concatenação de `string`, LINQ ou `GetComponent` repetido por frame.
+   - [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs#L60) usa `Physics.OverlapSphereNonAlloc` com buffer pré-alocado `Collider[8]`.
+   - [StatBarView.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/HUD/StatBarView.cs#L47) usa `TMP_Text.SetText("{0} / {1}", safeCurrent, safeMax)` (sobrecarga numérica sem alocação de `string`) e redimensiona barras via `anchorMax.x` sem `LayoutGroup`.
+2. **Matemática Independente de Framerate e Segura para Pause:**
+   - Uso consistente de `1f - Mathf.Exp(-speed * dt)` em [PlayerMovement.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerMovement.cs#L110), [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs#L179), [PlayerAnimator.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerAnimator.cs#L70), [TestEnemyController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Enemies/Scripts/TestEnemyController.cs#L254), [MenuButtonAnimator.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MenuButtonAnimator.cs#L119) e [StatBarView.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/HUD/StatBarView.cs#L72).
+   - Transições de UI e timers fora de gameplay usam `Time.unscaledDeltaTime` e `WaitForSecondsRealtime`, funcionando perfeitamente com `Time.timeScale = 0f`.
+3. **Otimização uGUI de Nível Estúdio:**
+   - [UIPanel.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/UIPanel.cs#L80-L104) oculta telas desligando `_canvas.enabled = false` e `_raycaster.enabled = false` em vez de `GameObject.SetActive(false)`, evitando picos de CPU/GC ao abrir o `PauseMenu`.
+   - [MenuButtonAnimator.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MenuButtonAnimator.cs#L89-L90) corta a execução em repouso (`if (!_isAnimating) return;`), não sujando o vértice do Canvas quando parado.
+   - [PlayerHUD.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/HUD/Prefabs/PlayerHUD.prefab) opera em Root Canvas próprio sem `GraphicRaycaster` e com `0` elementos `RaycastTarget`.
+4. **Geometria de Combate 3D Reutilizável e Desacoplada de Rig:**
+   - [CombatValidationUtility.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/CombatValidationUtility.cs) e [IDamageable.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/IDamageable.cs) em `PrototipoMove.Core` validam alcance horizontal, altura máxima (`|dy|`), cone frontal e obstrução dupla (`Linecast` + `SphereCast` com `QueryTriggerInteraction.Ignore`), prontos para qualquer inimigo, chefe ou ataque futuro do Player.
+5. **APIs Modernas do Unity 6:**
+   - Uso de `FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None)` em [UIManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/UIManager.cs#L438) (substituindo a API obsoleta `FindObjectsOfType`), `Animator.StringToHash` estático em todos os controladores de animação e `Application.Quit(0)` / `CanQuitApplication` respeitando regras de certificação de consoles (`#if UNITY_STANDALONE || UNITY_EDITOR`).
 
 ---
 
-## C. Análise da Arquitetura (Pastas, Código, Dados e `_Core`)
+# BLOCO 3 — O QUE DEVEMOS CORRIGIR E MELHORAR (LACUNAS PARA O "MODELO OURO")
 
-### 1. Organização de Pastas, Nomenclatura e Recursos Não Utilizados (Etapa 1)
-* **Ponto forte:** Isolar todo o conteúdo autoral em `Assets/_Project/` separado de pacotes de terceiros (`Assets/Pack_Heros`, `Assets/TextMesh Pro`) é padrão de mercado.
-* **Desvios identificados:**
-  1. **Arquivos fora de `Assets/_Project/`:** `Assets/InputSystem_Actions.inputactions` e `Assets/Settings/` (assets URP e `SampleSceneProfile.asset`, que é usado diretamente pela cena `PrototipoMove.unity`!) estão soltos fora de `Assets/_Project/`.
-  2. **Ausência de Assembly Definitions (`.asmdef`):** Não existe nenhum `.asmdef` em `Assets/_Project`. Todos os scripts compilam em um único `Assembly-CSharp.dll`, o que impede impor barreiras reais de dependência pelo compilador (ex.: impedir que `PrototipoMove.Core` dependa acidentalmente de `PrototipoMove.UI` ou `PrototipoMove.Player`) e aumenta o tempo de recompilação conforme o projeto cresce.
-  3. **Inconsistência nos namespaces das regras vs. código:** `PlayerMovement` e `PlayerAnimator` usam `PrototipoMove.Player`, e `ThirdPersonCamera` usa `PrototipoMove.Camera` (bons nomes!), mas esses dois namespaces ainda não estão documentados na lista da regra [unity-git-guardrails.md](file:///c:/Users/User/Documents/Unity/PrototipoMove/.agent/rules/unity-git-guardrails.md#L17).
-  4. **Pastas vazias:** `Assets/_Project/Interactables` e `Assets/_Project/Core/Prefabs`.
-  5. **Assets comprovadamente não referenciados pelo jogo (`_Project` + `ProjectSettings`):**
-     * Em `Assets/Pack_Heros/`: `HeroScene.unity`, `Hero_Fire.prefab`, `Hero_Nature.prefab`, `Hero_Rock.prefab`, todos os modelos/animações/controllers de `Fire`, `Nature` e `Rock`, além de `Ice_AC.controller`, `Ice_Attack.anim`, `Ice_Death.anim` e `Ground.mat`/`Ground.png` (~38 arquivos de pacote de terceiros; aceitável manter durante prototipação, mas não devem ir para repositório final sem curadoria).
-     * Em `Packages/manifest.json`: `com.unity.visualscripting`, `com.unity.timeline`, `com.unity.multiplayer.center`, `com.unity.collab-proxy` (Unity VCS ativo na toolbar mesmo usando Git) e `com.unity.ai.navigation` (nenhum NavMesh em uso) aumentam tempo de abertura do projeto e compilação de pacotes.
-  6. **Higiene de Git (`.gitignore`):** [`.gitignore`](file:///c:/Users/User/Documents/Unity/PrototipoMove/.gitignore#L11) ignora `*.sln`, mas o Unity 6.3 / Visual Studio moderno gera `PrototipoMove.slnx`, que acabou **rastreado no Git** junto com `.vsconfig`. A pasta `ProfilerCaptures/` também não consta no `.gitignore`.
-
-### 2. Arquitetura de Código C# (Etapa 4)
-* **Qualidade geral de implementação:** Código limpo, legível, enxuto (KISS), sem heranças profundas desnecessárias e com boas práticas de C# para Unity (`Try/Catch` em I/O de arquivo, `SanitizeSettings` contra JSON adulterado/corrompido, `[RequireComponent]` nos lugares certos, `Mathf.Exp` para interpolação frame-rate independent).
-* **Problemas estruturais de acoplamento e responsabilidade:**
-  1. **Fachada `GameCore` vs. Múltiplos Singletons:** [GameCore.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameCore.cs#L9-L12) expõe `GameCore.Instance.FrameRate` e `GameCore.Instance.Settings`, mas [FrameRateManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/FrameRateManager.cs#L7) e [SettingsManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsManager.cs#L10) também expõem seus próprios `Instance` públicos (e `IntroManager` acessa `SettingsManager.Instance` direto). Isso duplica pontos globais de acesso.
-  2. **Acoplamento direto `ThirdPersonCamera -> PlayerMovement`:** [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/ThirdPersonCamera.cs#L50-L51) faz `target.GetComponent<CharacterController>()` e `target.GetComponent<PlayerMovement>()` para ler `velocity`, `isGrounded` e `IsSprinting`. Funciona bem no escopo atual de protótipo, mas acopla `PrototipoMove.Camera` diretamente a `PrototipoMove.Player` (se a câmera precisar focar outro alvo, veículo ou cutscene, perde a abstração).
-  3. **`ThirdPersonCamera` acumula 4 responsabilidades:** (a) órbita e transição TPC/Shoulder, (b) colisão física tripla por `SphereCast`, (c) efeitos procedurais de sprint (head-bob + FOV), e (d) **gerenciamento global de trava de cursor (`Escape` / clique esquerdo)**. Gerenciar `Escape` dentro da câmera causará conflito imediato assim que existir um `PauseMenu` na cena de gameplay!
-
-### 3. Arquitetura de Dados e Hardcode (Etapa 5)
-* **Onde o desacoplamento de dados acertou:** O par [GameSettingsConfig.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameSettingsConfig.cs) (`ScriptableObject` imutável de fábrica) + [SettingsData.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsData.cs) (DTO serializável clonável) + [SettingsManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsManager.cs) (persistência JSON + sanitização + evento `OnSettingsApplied`) é **padrão profissional excelente**.
-* **Onde o desacoplamento ainda não se concretizou (Hardcodes reais):**
-  1. **Teclas físicas hardcoded no código de gameplay e câmera:** `Keyboard.current.wKey/aKey/sKey/dKey/leftShiftKey/spaceKey/vKey/escapeKey` e `Mouse.current.leftButton/delta` espalhados em `PlayerMovement` e `ThirdPersonCamera`, impedindo rebinding, suporte a controle e bloqueio limpo de input por contexto (UI vs. Gameplay).
-  2. **Nomes de cenas hardcoded como `string`:** `"01_MainMenu"` em `IntroManager.cs` e ausência de catálogo/constantes centralizadas de cenas para `MainMenuController`.
-  3. **Configurações de Gameplay e Câmera presas nas instâncias de cena:** Como `Player` e `Main Camera` em `PrototipoMove.unity` não são Prefabs nem consomem um `PlayerMovementConfig` / `CameraConfig` (`ScriptableObject`), se você criar uma segunda fase (`02_Level01.unity`), qualquer ajuste fino de velocidade, gravidade, FOV ou bob exigirá abrir todas as cenas e reeditar valores manualmente (já há divergência hoje entre os defaults de `ThirdPersonCamera.cs` e os valores serializados em `PrototipoMove.unity`!).
-  4. **Estilos visuais de botão duplicados 4× na cena `01_MainMenu`:** Cores, escalas e velocidade de transição de `MenuButtonAnimator` estão serializados individualmente em cada um dos 4 botões.
-  * *(Nota justa: constantes técnicas como `SnapThreshold = 0.001f`, margem de `0.05f` do `SphereCast` contra parede/teto e `-2f` de adesão ao solo do `CharacterController` são constantes matemáticas/físicas legítimas — não precisam virar `ScriptableObject`.)*
-
-### 4. Auditoria Profunda do `_Core.prefab` em `Resources` (Etapa 6)
-Investigando [CoreBootstrapper.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/CoreBootstrapper.cs), [GameCore.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameCore.cs) e [_Core.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Resources/_Core.prefab) sem pressupor correção prévia:
-
-* **Como carrega e inicializa:** `CoreBootstrapper.EnsureCoreExists()` usa `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]`. Na Unity, esse hook dispara **uma única vez no boot**, **antes** do `Awake()` de qualquer objeto da primeira cena. O `Object.Instantiate(corePrefab)` dispara `GameCore.Awake()` de forma **síncrona e imediata**, que executa `FrameRate.Initialize()` antes de `Settings.Initialize(FrameRate)` — eliminando qualquer corrida de `Script Execution Order`.
-* **Risco de duplicação entre cenas:** **Muito baixo / controlado.** `BeforeSceneLoad` não reexecuta ao trocar de cena, nenhuma das 3 cenas possui `_Core` na Hierarchy, e `GameCore.Awake()` destrói qualquer eventual duplicata antes de rodar `InitializeSubsystems()`.
-* **Usar `Resources/_Core.prefab` é adequado ou existe alternativa superior?**
-  * A pasta `Resources` é problemática quando usada para **assets pesados** (texturas, vídeos, áudios, dezenas de prefabs de fase), pois infla o índice de startup e impede gerenciamento fino de memória.
-  * Porém, para **um único prefab leve de Bootstrap** (75 linhas YAML, 3 scripts e 1 `ScriptableObject` de 25 linhas que permanece vivo durante 100% da execução), o padrão *Auto-Bootstrapper via `BeforeSceneLoad` + `Resources`* é **uma das melhores práticas da indústria Indie/AA em Unity**, porque permite dar **Play direto em qualquer cena no Editor** (`PrototipoMove`, `01_MainMenu` ou `00_Intro`) com todos os serviços globais já inicializados.
-  * Alternativas como **Addressables** para o `_Core` introduziriam carregamento assíncrono (`async`), destruindo a garantia de que `GameCore.Instance` já existe de forma síncrona no `Awake()` dos objetos de cena. E uma cena `00_Boot` obrigatória exigiria tooling extra de Editor (`playModeStartScene`) para não quebrar testes rápidos de fase.
-  * **Veredito:** **Arquitetura APROVADA e recomendada para manter**, com **duas salvaguardas**:
-    1. **Regra de ouro:** `_Core.prefab` **jamais** deve referenciar assets pesados de mídia/arte diretamente.
-    2. **Simetria de teardown:** Adicionar limpeza de `Instance = null` em `OnDestroy()` também em `GameCore` e `FrameRateManager` (como já existe em `SettingsManager`), garantindo suporte futuro a *Fast Enter Play Mode* (sem Domain Reload).
+Não há **nenhum erro Crítico** no projeto hoje. Abaixo estão todos os **11 pontos técnicos** (2 Altos, 5 Médios e 4 Baixos) que separam o estado atual de uma fundação **Modelo Ouro** irrepreensível.
 
 ---
 
-## D. Decisões Arquiteturais Aprovadas (O Que Preservar)
+## 3.1 Prioridade ALTA (Bugs Latentes e Desconexões Funcionais)
 
-1. **Auto-Bootstrap Determinístico (`CoreBootstrapper` + `GameCore`):** Inicialização síncrona em `BeforeSceneLoad` com ordem explícita (`FrameRate` → `Settings`) sem depender de configuração frágil de *Script Execution Order*.
-2. **Separação `GameSettingsConfig` (Fábrica) vs. `SettingsData` (Estado Runtime/JSON) + `SanitizeSettings`:** Protege o jogo contra arquivos `settings.json` editados manualmente ou corrompidos e evita mutar o `ScriptableObject` em disco/Editor.
-3. **Fonte Única de Verdade de Foco em `MenuButtonAnimator` + Early-Exit em Repouso:** Unificar hover do mouse e seleção de teclado no `EventSystem.current.SetSelectedGameObject` ([MenuButtonAnimator.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MenuButtonAnimator.cs#L189-L198)) resolveu de forma limpa a duplicidade visual entre mouse e teclado, e o `if (!_isAnimating) return;` evita *Canvas rebuild* desnecessário em repouso.
-4. **Sub-Canvases isolados com `UIPanel` desativando `Canvas.enabled` em vez de `GameObject.SetActive(false)`:** Excelente prática de performance de uGUI — esconde o painel com zero custo de renderização sem disparar picos de GC/`OnDisable` pesado na árvore inteira de UI.
-5. **Engenharia defensiva do `IntroManager`:** Aquecimento de frames estáveis (`WaitForEngineStabilization`), espera real pelo primeiro frame na GPU via `frameReady` (desligando `sendFrameReadyEvents` logo em seguida para poupar CPU), `VideoAudioOutputMode.Direct` sincronizado manualmente com `masterVolume` e timeouts contra travamento de codec.
-6. **Matemática de interpolação e física defensiva:** Uso de `1f - Mathf.Exp(-speed * dt)` em rotação, câmera e UI; zeramento de velocidade vertical ao bater no teto (`CollisionFlags.Above`); `ApplyDisplayMode` protegido por `#if !UNITY_EDITOR` e verificação de mudança real de `FullScreenMode`.
-7. **Configuração base do repositório Unity:** `Force Text` + `Visible Meta Files` + `Active Input Handler = Input System Package (New)` (sem custo duplicado do Input Manager legado).
-
----
-
-## E. Problemas Encontrados (Comprovados e Riscos Técnicos)
-
-### E.1 — Cena `PrototipoMove.unity` desabilitada no Build Settings e Menu Principal desconectado
-* **Identificação / Localização:** [EditorBuildSettings.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/EditorBuildSettings.asset#L14-L16) e [MainMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MainMenuController.cs#L99-L117).
-* **Descrição técnica:** *(Problema Comprovado)* `PrototipoMove.unity` está com `enabled: 0` na lista de cenas de build, e os 4 callbacks de `MainMenuController` (`OnPlayClicked`, `OnOptionsClicked`, `OnCreditsClicked`, `OnQuitClicked`) contêm apenas `Debug.Log`.
-* **Consequência prática:** Não há fluxo completo jogável na Build (`Intro → Menu → Gameplay`), e qualquer chamada de `SceneManager.LoadScene("PrototipoMove")` falhará na Build standalone enquanto `enabled` for `0`.
-* **Gravidade:** **Crítica** *(para entrega/build do loop vertical)*.
-* **Correção recomendada:** Habilitar `PrototipoMove.unity` (`enabled: 1`) no `EditorBuildSettings` e conectar o carregamento de cena (com fade-out e proteção contra duplo clique) no `MainMenuController`.
-* **Justificativa técnica:** Garante paridade entre testes no Editor e executável final.
+### [ALTO #1] Instância Duplicada de `ConfirmationModal` em `01_MainMenu.unity` Fora da `UIStack`
+- **Localização:** [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity) (`PrefabInstance` `ConfirmationModal` sob `Canvas`) e [MainMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MainMenuController.cs#L17) / [MainMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MainMenuController.cs#L184-L204).
+- **Evidência:** `MainMenuController` serializa e chama `confirmationModal.Show(...)` em uma instância local da cena (`IsManagedByStack = false`), enquanto o `UIManager` (no `_Core`) já instancia e mantém o `ConfirmationModal` global na `UIStack` (`sortingOrder = 200`).
+- **Descrição técnica e Impacto:**
+  1. Duas instâncias idênticas de `ConfirmationModal` ficam alocadas simultaneamente durante o Menu Principal.
+  2. Quando o modal de Sair está aberto no Menu Principal, pressionar **`Gamepad Start`** (`UI/Pause` → `InputManager.OnUICancelPerformed` → `UIManager.HandleCancelInput`) **não fecha o modal**, pois `_screenStack.Count == 0` no `UIManager`. Além disso, `ESC` (`UI/Cancel`) depende exclusivamente da propagação de `ICancelHandler` a partir do botão focado — se o foco se perder, o atalho falha. No `PauseMenu`, `GameOverScreen` e `DemoEndTrigger` (que usam `GameCore.Instance.UI.ShowConfirmation`), todos os atalhos funcionam de forma determinística pela pilha.
+- **Gravidade:** **ALTO**.
+- **Solução recomendada:** Remover a `PrefabInstance` `ConfirmationModal` de `01_MainMenu.unity`, remover o campo `[SerializeField] private ConfirmationModal confirmationModal` de `MainMenuController` e chamar `GameCore.Instance.UI.ShowConfirmation(...)` ao clicar em **SAIR** (restaurando a interatividade e foco do `mainMenuPanel` nos callbacks).
+- **Justificativa:** Fonte única de verdade para modais em todo o jogo, menor uso de memória e comportamento idêntico de teclado/controle em todas as cenas.
 
 ---
 
-### E.2 — Perda total de navegação por Teclado/Gamepad no `01_MainMenu` ao clicar fora dos botões
-* **Identificação / Localização:** `EventSystem` → `InputSystemUIInputModule` em [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L1831) (`m_DeselectOnBackgroundClick: 1`, `m_FirstSelected: {fileID: 0}`), confirmado no código-fonte de `InputSystemUIInputModule.cs` (linhas 657-658 e 859).
-* **Descrição técnica:** *(Bug Comprovado)* Com `m_DeselectOnBackgroundClick = true`, qualquer clique esquerdo do mouse em área vazia do menu define `EventSystem.current.currentSelectedGameObject = null`. Quando `currentSelectedGameObject` é `null`, `ProcessNavigation` executa `ExecuteEvents.Execute(null, ...)` e descarta todos os eventos de `Navigate` e `Submit`.
-* **Consequência prática:** Um único clique fora dos botões "mata" permanentemente o teclado (`WASD`/Setas/`Enter`) e o controle (D-Pad/Analógico/`A`) no menu até que o usuário passe o cursor do mouse manualmente sobre algum botão.
-* **Gravidade:** **Alta**.
-* **Correção recomendada:** Desativar `Deselect On Background Click` (`m_DeselectOnBackgroundClick = 0`) no `InputSystemUIInputModule` de `01_MainMenu` **e** adicionar recuperação automática de foco no controlador de UI caso `currentSelectedGameObject == null` ao receber input de navegação.
-* **Justificativa técnica:** Padrão obrigatório de certificação de UI para PC/Console com suporte híbrido Mouse + Teclado/Gamepad.
+### [ALTO #2] `ThirdPersonCamera` Ignora `cameraSensitivity` e `invertYAxis` do `SettingsManager`
+- **Localização:** [SettingsData.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsData.cs#L19-L20) e [SettingsManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsManager.cs#L16-L18) vs. [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs#L16-L17) e `#L194-L202`.
+- **Evidência:** `SettingsManager` carrega, sanitiza e persiste `cameraSensitivity` (`0.2` a `3.0`, padrão `1.0`) e `invertYAxis` (`false`) em `settings.json`, mas `ThirdPersonCamera.HandleMouseLook()` usa apenas seus ganhos locais (`mouseSensitivity = 0.15` e `gamepadSensitivity = 140`) e subtrai sempre `pitch -= lookDelta.y * sensitivity`.
+- **Impacto:** Os dados de câmera já modelados no `_Core` não têm efeito real no gameplay; quando os controles visuais do `OptionsPanel` forem ligados ao `SettingsManager`, a câmera ignorará as escolhas do jogador.
+- **Gravidade:** **ALTO**.
+- **Solução recomendada:** Em `ThirdPersonCamera`, obter `SettingsManager` via `GameCore.Instance.Settings`, multiplicar a sensibilidade base de mouse/gamepad por `CurrentSettings.cameraSensitivity` (fallback `1f`) e inverter o sinal vertical do `pitch` quando `CurrentSettings.invertYAxis` for `true`.
+- **Justificativa:** Fecha a integração ponta a ponta entre persistência de opções e câmera 3D preservando a diferença de escala física entre delta de pixel (mouse) e graus/segundo (analógico de controle).
 
 ---
 
-### E.3 — Quebra da arquitetura de dados: `ThirdPersonCamera` ignora `SettingsManager` (`cameraSensitivity` e `invertYAxis`)
-* **Identificação / Localização:** [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/ThirdPersonCamera.cs#L16-L20) (e linhas 138-141) vs. [SettingsManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsManager.cs#L16-L18).
-* **Descrição técnica:** *(Problema Comprovado)* `GameSettingsConfig`, `SettingsData` e `SettingsManager` implementam persistência, sanitização e evento `OnSettingsApplied` para `cameraSensitivity` (`0.2` a `3.0`, padrão `1.0`) e `invertYAxis`. Contudo, `ThirdPersonCamera` nunca consulta `SettingsManager`, não assina `OnSettingsApplied` (nem remove assinatura em `OnDestroy`), usa apenas `mouseSensitivity = 0.15f` local e não implementa inversão do eixo Y.
-* **Consequência prática:** Ao construir os sliders/toggles do `OptionsPanel`, alterar sensibilidade da câmera ou inversão do eixo Y salvará no JSON mas terá **efeito zero** no gameplay.
-* **Gravidade:** **Alta**.
-* **Correção recomendada:** Tratar `mouseSensitivity` (`0.15f`) em `ThirdPersonCamera` como ganho base por pixel (`baseMouseSensitivity`) e multiplicá-lo por `settings.cameraSensitivity`, aplicando `invertYAxis` no sinal do `pitch`, lendo `SettingsManager.Instance.CurrentSettings` no `Start`/`OnEnable` e assinando/desassinando `OnSettingsApplied`.
-* **Justificativa técnica:** Fecha o ciclo ponta a ponta da arquitetura de dados desacoplada já construída no `_Core` sem distorcer a escala de pixels do delta do mouse.
+## 3.2 Prioridade MÉDIA (Arquitetura Modular, Unity 6 Internals e Dados)
+
+### [MÉDIO #3] Acoplamentos Cruzados entre Módulos e Ausência de Assembly Definitions (`.asmdef`)
+- **Localização:** Raiz de scripts compilada inteiramente em `Assembly-CSharp.csproj` (zero arquivos `.asmdef` em `Assets/_Project/`), com 4 dependências invertidas comprovadas:
+  1. **`Core → UI`:** [GameCore.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameCore.cs#L2) importa `PrototipoMove.UI` para referenciar `UIManager`.
+  2. **Lógica de interação de nível dentro do `Core`:** [DemoEndTrigger.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/DemoEndTrigger.cs#L5) reside em `Core/Scripts/` (`PrototipoMove.Core`), enquanto a pasta `Assets/_Project/Interactables/` está vazia.
+  3. **`UI/Shared → UI/MainMenu`:** `PauseMenu.prefab`, `ConfirmationModal.prefab` e `GameOverScreen.prefab` dependem de [MenuButtonAnimator.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MenuButtonAnimator.cs#L6), localizado na pasta e namespace de `MainMenu`.
+  4. **`Camera → Player` e `Enemies → Player`:** [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs#L2) acopla na classe concreta `PlayerMovement` apenas para ler `IsSprinting`; [TestEnemyController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Enemies/Scripts/TestEnemyController.cs#L2) acopla diretamente em `PlayerVitals.Active`.
+- **Impacto:** Sem `.asmdef`, o compilador permite acoplamentos circulares silenciosos e recompila todos os scripts do projeto a cada edição. Além disso, inimigos e câmera ficam presos às classes concretas atuais do Player.
+- **Gravidade:** **MÉDIO**.
+- **Solução recomendada:**
+  1. Promover `MenuButtonAnimator` para `UI/Shared` (`PrototipoMove.UI`, preservando o GUID do `.meta` para não quebrar nenhum prefab!).
+  2. Mover `DemoEndTrigger` para `Assets/_Project/Interactables/Scripts/`.
+  3. Definir micro-contratos no `Core` (ex.: `ICameraFollowTarget` expondo `IsSprinting`/`Velocity`, registro de alvo principal `ICombatTarget : IDamageable`, e interface/registro `IUIService` ou inversão de inicialização do `UIManager`) para que `Core` nunca dependa de `UI` e `Camera`/`Enemies` sejam agnósticos ao `Player`.
+  4. Criar `.asmdef` limpos por domínio (`PrototipoMove.Core`, `PrototipoMove.Player`, `PrototipoMove.Camera`, `PrototipoMove.Enemies`, `PrototipoMove.UI`).
+- **Justificativa:** Garante arquitetura acíclica imposta pelo compilador e acelera o ciclo de compilação conforme o jogo escalar.
 
 ---
 
-### E.4 — 13 `CapsuleCollider` ativos sem `Rigidbody` nos ossos animados de `Hero_Ice`
-* **Identificação / Localização:** [Hero_Ice.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/Pack_Heros/Prefabs/Hero_Ice.prefab#L640-L5094) instanciado sob `Player` em [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity#L128-L192).
-* **Descrição técnica:** *(Problema Comprovado de Física/Performance)* Existem **13 `CapsuleCollider` habilitados** (`m_IsTrigger: 0`, layer `Default`) presos aos ossos `CC_Base_*` do esqueleto de `Hero_Ice`, sem nenhum `Rigidbody` nos ossos ou no pai (`CharacterController` não é `Rigidbody`). No PhysX da Unity, todo `Collider` sem `Rigidbody` é tratado como **Static Collider**.
-* **Consequência prática:** Como o `Animator` move esses 13 ossos todo frame, o PhysX sofre atualização contínua de 13 colisores estáticos a cada frame (anti-pattern clássico de performance física na Unity) e qualquer futuro raycast/overlap de gameplay que inclua a layer `Default` colidirá contra cápsulas enormes de cloth/ragdoll nos membros em vez do `CharacterController`.
-* **Gravidade:** **Alta**.
-* **Correção recomendada:** Criar um Prefab próprio do projeto (`Assets/_Project/Player/Player.prefab`) — ou variante controlada — removendo/desativando os 13 `CapsuleCollider` dos ossos enquanto não houver sistema de ragdoll/hitboxes dedicado (e, caso hitboxes sejam necessárias no futuro, usar `Rigidbody` `isKinematic = true` em layer dedicada `Hitbox` excluída da matriz geral).
-* **Justificativa técnica:** Elimina overhead de broadphase do PhysX e isola a colisão de locomoção exclusivamente no `CharacterController`.
+### [MÉDIO #4] Conflito Potencial do Unity 6 *Project-Wide Actions* (`InputSystem.actions`) com `InputManager` e `InputSystemUIInputModule`
+- **Localização:** [EditorBuildSettings.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/EditorBuildSettings.asset#L18) (`com.unity.input.settings.actions`), [_Core.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Resources/_Core.prefab#L67) e [InputManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/InputManager.cs#L13).
+- **Evidência e Fundamentação (Documentação Oficial Unity 6 Input System 1.20):**
+  - No Unity 6, todo `InputActionAsset` atribuído em *Project Settings > Input System Package > Project-wide Actions* (`InputSystem.actions`) tem **todos os seus Action Maps habilitados automaticamente pelo motor** na entrada em Play Mode.
+  - Hoje o mesmo asset (`GUID 052faaac...`) é compartilhado simultaneamente por `InputSystem.actions`, `InputManager` e `InputSystemUIInputModule`. Embora `GameStateManager` + `SceneContext` forcem `Disable()` no mapa inativo logo após o boot, qualquer reativação do `InputSystemUIInputModule` ou acesso externo a `InputSystem.actions` pode reabilitar ações do mapa `UI` por fora do `InputManager`.
+  - Adicionalmente, [InputSystem_Actions.inputactions](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Input/InputSystem_Actions.inputactions) ainda carrega ações e Control Schemes de template não usados pelo jogo (`Previous`, `Next`, `XR`, `Touch`, `Joystick`).
+- **Gravidade:** **MÉDIO**.
+- **Solução recomendada:** Desvincular o asset do slot global *Project-wide Actions* (mantendo o `InputManager` como único dono explícito de `Enable()`/`Disable()` dos mapas e sincronizando `InputSystemUIInputModule.enabled` com estados de UI) e limpar esquemas/ações de template desnecessários quando fechar o mapa de controles do jogo.
+- **Justificativa:** Elimina estado global implícito do pacote Input System competindo com a máquina de estados explícita do projeto (`GameStateManager`).
 
 ---
 
-### E.5 — `InputSystem_Actions.inputactions` ignorado por código e cenas (Polling físico hardcoded)
-* **Identificação / Localização:** [InputSystem_Actions.inputactions](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/InputSystem_Actions.inputactions), [PlayerMovement.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/PlayerMovement.cs#L34-L60), [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/ThirdPersonCamera.cs#L101-L142), e `InputSystemUIInputModule` em [00_Intro.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/00_Intro.unity#L469) e [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L1820).
-* **Descrição técnica:** *(Problema Comprovado)* O projeto registra `InputSystem_Actions.inputactions` no `EditorBuildSettings`, mas nenhum script ou `EventSystem` o consome: `PlayerMovement` e `ThirdPersonCamera` leem teclas fixas via `Keyboard.current`/`Mouse.current`, e os `EventSystem` apontam para o `DefaultInputActions` interno do pacote da Unity. Além disso, `ThirdPersonCamera` captura `Escape` e clique esquerdo diretamente no `LateUpdate`.
-* **Consequência prática:** Sem suporte a Gamepad nem às setas do teclado no gameplay, impossibilidade de rebinding futuro, alterações no `.inputactions` não surtem efeito no jogo, e a lógica de `Escape`/clique na câmera entrará em conflito direto quando houver menu de Pause ou UI interativa na cena 3D (clicar em um botão de Pause retravaria o cursor na câmera!).
-* **Gravidade:** **Média-Alta**.
-* **Correção recomendada:** Mover `InputSystem_Actions.inputactions` para `Assets/_Project/Core/Input/` (ou `Assets/_Project/Input/`), apontar os `InputSystemUIInputModule` para ele, criar um serviço/leitor fino de Input (`InputReader`) consumindo os Action Maps `Player` e `UI`, e retirar o controle de `Escape`/cursor de dentro de `ThirdPersonCamera`.
-* **Justificativa técnica:** Centraliza controle de dispositivos, habilita Gamepad nativamente e permite alternar entre Action Map `Player` e `UI` (Pause) sem conflitos de entrada.
+### [MÉDIO #5] Simetria Incompleta de Reset Estático para *Fast Enter Play Mode* (*Domain Reload* Desativado)
+- **Localização:** [EditorSettings.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/EditorSettings.asset#L27-L28), [FrameRateManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/FrameRateManager.cs#L7), [GameCore.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameCore.cs#L13) e [SettingsManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsManager.cs#L10).
+- **Evidência:** [PlayerVitals.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerVitals.cs#L19-L24) já aplica o padrão-ouro do Unity 6 (`[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`) para limpar campos e eventos estáticos antes de `BeforeSceneLoad`. Porém:
+  - `FrameRateManager.Instance` não possui nem `OnDestroy()` nem `SubsystemRegistration` (mantém referência estática para instância destruída após sair do Play Mode).
+  - `GameCore.Instance` e `SettingsManager.Instance` limpam apenas em `OnDestroy()`, sem barreira em `SubsystemRegistration`.
+- **Impacto:** Se a equipe ativar *Disable Domain Reload* no Unity 6 para entrar em Play Mode instantaneamente (<0.3s), referências estáticas residuais após uma parada abrupta no Editor podem reter memória ou causar estado sujo entre sessões.
+- **Gravidade:** **MÉDIO**.
+- **Solução recomendada:** Adicionar `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` em `GameCore`, `SettingsManager` e `FrameRateManager` (além de `OnDestroy` em `FrameRateManager`), e preferir acesso centralizado via `GameCore.Instance.Settings` / `GameCore.Instance.FrameRate`.
+- **Justificativa:** Conformidade 100% com as diretrizes oficiais da Unity para *Configurable Enter Play Mode*.
 
 ---
 
-### E.6 — Loop aéreo em `Ice_Jump.anim` (`m_LoopTime: 1`) e gatilho instável `AnyState -> !IsGrounded`
-* **Identificação / Localização:** `Ice_Jump.anim` (linha 16440: `m_LoopTime: 1`), [Player_AC.controller](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Player_AC.controller#L84-L108) e [PlayerMovement.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/PlayerMovement.cs#L93-L107).
-* **Descrição técnica:** *(Problema Comprovado + Risco Comportamental em Rampas)*
-  1. *(Comprovado)* `Ice_Jump.anim` está marcado com `m_LoopTime: 1`. Em saltos longos ou quedas de plataformas mais altas, o personagem repete o ciclo inteiro de pulo no ar.
-  2. *(Risco técnico em geometria inclinada)* `AnyState -> Ice_Jump` dispara em `0.05s` apenas com `IsGrounded == false`. Como `CharacterController.isGrounded` frequentemente oscila para `false` por 1–2 frames ao descer rampas/degraus quando a velocidade vertical de adesão é apenas `-2f`, o personagem pode disparar micro-transições de pulo ao caminhar em declives.
-* **Consequência prática:** Animação de salto repetindo no ar em quedas e risco de "engasgos" visuais da pose de pulo ao introduzir rampas/escadas no level design.
-* **Gravidade:** **Média**.
-* **Correção recomendada:** Desativar `Loop Time` em uma cópia própria do clipe de pulo (ou não modificar o pack original se quiser preservá-lo intacto, duplicando para `Assets/_Project/Player/Animations/`) e adicionar um pequeno *grounded grace timer / coyote time* (`~0.08s–0.12s`) antes de reportar `IsGrounded = false` ao `Animator` (além de trigger explícito `Jump` para o impulso inicial).
-* **Justificativa técnica:** Prática padrão em controladores 3D com `CharacterController` para estabilizar animações de locomoção e estado aéreo.
+### [MÉDIO #6] Configurações de `PlayerMovement` e `ThirdPersonCamera` Presas na Cena e Ausência de Prefabs de Gameplay
+- **Localização:** [PlayerMovement.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Player/Scripts/PlayerMovement.cs#L13-L25), [ThirdPersonCamera.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Camera/Scripts/ThirdPersonCamera.cs#L11-L47) e pastas vazias `Assets/_Project/Player/Prefabs/` e `Assets/_Project/Camera/Configs/`.
+- **Evidência:** Enquanto `PlayerVitals` e `TestEnemyController` já são *data-driven* via `ScriptableObject`, os 10 parâmetros de locomoção/pulo do Player e os 22 parâmetros da câmera continuam serializados diretamente na cena `PrototipoMove.unity`, e nem o `Player` nem a câmera de gameplay são Prefabs.
+- **Impacto:** Assim que a primeira fase linear oficial for criada além da graybox, qualquer ajuste fino de velocidade, gravidade, Coyote Time ou offset de câmera precisará ser replicado cena por cena, gerando divergência de valores e conflitos de merge em arquivos `.unity`.
+- **Gravidade:** **MÉDIO**.
+- **Solução recomendada:** Criar `PlayerMovementConfig` (`Assets/_Project/Player/Configs/`) e `ThirdPersonCameraConfig` (`Assets/_Project/Camera/Configs/`), e extrair `Player.prefab` (`Assets/_Project/Player/Prefabs/`) e `GameplayCamera.prefab`.
+- **Justificativa:** Completa a arquitetura de dados desacoplada em 100% das entidades jogáveis e permite balancear *game feel* editando apenas `.asset` leves sem tocar nas cenas.
 
 ---
 
-### E.7 — Recorte prematuro da câmera (`Far Clip = 25m` vs. Piso `50m` e `ShadowDistance = 50m`), `Near Clip > cameraRadius` e Duplo Anti-Aliasing (`4x MSAA` + `SMAA`)
-* **Identificação / Localização:** `Main Camera` e `RenderSettings` em [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity#L17-L22) (e linhas 229, 251-252, 265, 310, 354) + [PC_RPAsset.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/Settings/PC_RPAsset.asset#L28-L58).
-* **Descrição técnica:** *(Problema Comprovado)*
-  1. `Main Camera` tem `far clip plane: 25`, menor que a dimensão do próprio `Floor` (`50m × 50m`, diagonal `70.7m`) e metade do `m_ShadowDistance: 50` do `PC_RPAsset` (desperdiçando resolução de 4 cascatas de sombra em área invisível).
-  2. `Linear Fog` (`10m–22m`, cinza `#808080`) encobre a geometria, mas aos `25m` a malha desaparece abruptamente contra o `Default-Skybox` azul (que não recebe fog de geometria), gerando recorte visual duro no horizonte.
-  3. `near clip plane` é `0.3m`, porém `ThirdPersonCamera.cameraRadius` na cena foi reduzido para `0.25m` (`0.25 < 0.30`), permitindo clipping de `5cm` do frustum em paredes próximas.
-  4. `4x MSAA` (`PC_RPAsset` + `Camera`) e `SMAA` (`UniversalAdditionalCameraData`) estão ativos ao mesmo tempo.
-* **Consequência prática:** Artefato visual de corte do cenário contra o céu, perda de nitidez de sombras próximas, risco de ver através de paredes em colisão de câmera e custo redundante de GPU em anti-aliasing.
-* **Gravidade:** **Média**.
-* **Correção recomendada:** Aumentar `far clip plane` (ex.: `100m–200m`, ou usar `Solid Color` igual à cor do Fog se a estética for neblina fechada), alinhar `near clip plane` para `0.1m` (menor que `cameraRadius = 0.25m`, conforme o próprio comentário da linha 25 de `ThirdPersonCamera.cs` previa!), e escolher **um** método de AA (ex.: `MSAA 4x` sem SMAA, ou `MSAA Off` + `SMAA`/`TAA`).
-* **Justificativa técnica:** Coerência matemática entre frustum, colisão esférica de câmera, fog e orçamento de sombras do URP.
+### [MÉDIO #7] Duplicação de Carregamento de Cena em 5 Classes e Falta de Transição/Fade Unificado
+- **Localização:** [IntroManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Intro/IntroManager.cs#L310-L320) (`LoadScene` síncrono), [MainMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MainMenuController.cs#L124-L167), [PauseMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/PauseMenuController.cs#L154-L168), [GameOverScreenController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/GameOverScreenController.cs#L112-L146) e [DemoEndTrigger.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/DemoEndTrigger.cs#L106-L139).
+- **Evidência:** Cinco classes reimplementam validação `Application.CanStreamedLevelBeLoaded`, mudança para `GameState.Loading` e `LoadSceneAsync` (ou `LoadScene`), sendo que retornar ao menu via Pause, GameOver ou Fim da Demo produz corte seco (*hard cut*), enquanto entrar pelo MainMenu possui fade-out.
+- **Gravidade:** **MÉDIO**.
+- **Solução recomendada:** Implementar um `SceneTransitionService` enxuto no `_Core` (conforme já previsto na Alternativa C de [backlog_decisoes_arquiteturais.md](file:///c:/Users/User/Documents/Unity/PrototipoMove/docs/backlog_decisoes_arquiteturais.md#L40-L59), usando apenas cortina de cor sólida sem texturas pesadas em `Resources`), centralizando fade-out → `LoadSceneAsync` → fade-in e trava anti-dupla-transição.
+- **Justificativa:** Aplica DRY (elimina 5 rotinas repetidas) e padroniza o acabamento visual em todas as trocas de fase do jogo.
 
 ---
 
-### E.8 — Desalinhamento vertical nos botões `JOGAR` e `CRÉDITOS` por `\n` extras serializados
-* **Identificação / Localização:** `Btn_Play/Label` ([01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L179-L181)) e `Btn_Credits/Label` ([01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity#L2257)).
-* **Descrição técnica:** *(Problema Comprovado)* `m_text` contém `'JOGAR\n\n'` e `"CRÉDITOS\n"`, enquanto `OPÇÕES` e `SAIR` não têm quebras de linha.
-* **Consequência prática:** Com alinhamento vertical centralizado (`Middle`), os textos de `JOGAR` e `CRÉDITOS` ficam deslocados para o topo do botão em relação aos demais.
-* **Gravidade:** **Baixa-Média** *(polimento visual imediato de UI)*.
-* **Correção recomendada:** Remover os `\n` finais deixando exatamente `"JOGAR"` e `"CRÉDITOS"`.
-* **Justificativa técnica:** Consistência métrica de tipografia no menu principal.
+## 3.3 Prioridade BAIXA (Polimento de Física, UI, Persistência e Higiene de Projeto)
+
+### [BAIXO #8] Física 3D: Layers Dedicadas, `LayerCollisionMatrix`, `Floor` e Colisores nos Ossos de `Pack_Heros`
+- **Localização:** [DynamicsManager.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/DynamicsManager.asset#L20), [TagManager.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/TagManager.asset#L7-L16) e [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity).
+- **Evidência:**
+  1. `m_LayerCollisionMatrix` tem todos os pares 32×32 habilitados (`ff...ff`), e `Player`, `Enemies` e `DemoGoalTrigger` dividem a `Layer 0 (Default)`.
+  2. `Floor` usa `MeshCollider` plano sem espessura em vez de `BoxCollider`, e a geometria fixa do cenário está com `m_StaticEditorFlags: 0`.
+  3. Os prefabs temporários de `Pack_Heros` (`Hero_Ice`, `Hero_Fire`, `Hero_Rock`) possuem `14` `CapsuleCollider` sem `Rigidbody` nos ossos animados na Layer `Default`.
+- **Solução recomendada:** Criar layers `Player`, `Enemy` e `Trigger`/`Interactable`; desligar pares desnecessários na matriz de colisão do PhysX; trocar o `MeshCollider` do piso por `BoxCollider` e marcar geometria estática; e, ao substituir `Pack_Heros` pelos personagens definitivos (ou ao criar `Player.prefab`), manter ossos sem colisores estáticos soltos.
 
 ---
 
-### E.9 — Contorno do `UIPanel` no `MainMenuController`, roubo de foco por cursor estacionário e ausência de `ISubmitHandler`
-* **Identificação / Localização:** [MainMenuController.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MainMenuController.cs#L12-L97), [UIPanel.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/UIPanel.cs) e [MenuButtonAnimator.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/MainMenu/MenuButtonAnimator.cs#L9-L16).
-* **Descrição técnica:** *(Problemas Comprovados)*
-  1. `MainMenuController` manipula `menuCanvasGroup` diretamente em vez de usar o componente `UIPanel` já presente em `MenuContainer`, `OptionsPanel` e `CreditsPanel`.
-  2. Se o cursor do mouse já estiver parado sobre outro botão durante o `fadeInDuration` (`0.7s`), quando `fadeOverlay` desativa e `blocksRaycasts` ativa no fim da coroutine, o `EventSystem` dispara `OnPointerEnter` no frame seguinte sem movimento real do mouse, sobrescrevendo `firstSelectedButton` (`Btn_Play`).
-  3. `MenuButtonAnimator` não implementa `ISubmitHandler`, omitindo feedback visual de clique ao confirmar com `Enter`/`Space`/Gamepad.
-* **Consequência prática:** Duplicidade de controle de estado nos painéis do menu, foco inicial imprevisível dependendo de onde o mouse repousava, e botões "mudos" visualmente ao confirmar pelo teclado/controle.
-* **Gravidade:** **Baixa-Média**.
-* **Correção recomendada:** Orquestrar `MenuContainer`, `OptionsPanel` e `CreditsPanel` exclusivamente via `UIPanel` em `MainMenuController`, ignorar `OnPointerEnter` se o delta do ponteiro for zero no frame de desbloqueio (ou só transferir foco em movimento real do mouse), e adicionar `ISubmitHandler` com pulso curto de `pressedScale`/`pressedGlowAlpha`.
-* **Justificativa técnica:** Reaproveita o componente compartilhado `UIPanel` já criado e garante UX uniforme entre mouse, teclado e controle.
+### [BAIXO #9] Higiene Fina de UI: Layer de `PauseMenu`, `RaycastTarget`, `GraphicRaycaster` e `MenuButton.prefab`
+- **Localização:** [PauseMenu.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/Prefabs/PauseMenu.prefab), [ConfirmationModal.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/Prefabs/ConfirmationModal.prefab), [GameOverScreen.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Shared/Prefabs/GameOverScreen.prefab), [00_Intro.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/00_Intro.unity#L350) e [01_MainMenu.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/01_MainMenu.unity).
+- **Evidência:**
+  - Objeto raiz de `PauseMenu.prefab` está na `Layer 0 (Default)` em vez de `Layer 5 (UI)`.
+  - `PauseCard`, `DialogCard` e `GameOverCard` estão com `m_RaycastTarget: 1` sem necessidade (o `Backdrop` já bloqueia cliques ao fundo).
+  - `Canvas` de `00_Intro.unity` e `Canvas` raiz de `01_MainMenu.unity` possuem `GraphicRaycaster` ativo sem botões diretos neles.
+  - Botões estilizados com `MenuButtonAnimator` são cópias locais em `01_MainMenu` e nos prefabs de UI em vez de um Nested Prefab `MenuButton.prefab` (e `MenuButtonAnimator` pode receber `ISubmitHandler` para pulso visual ao confirmar no teclado/controle).
+- **Solução recomendada:** Ajustar `Layer 5 (UI)` em `PauseMenu`, desmarcar `RaycastTarget` nos 3 cards, remover os 2 `GraphicRaycaster` ociosos e, quando consolidar a identidade visual definitiva da UI, extrair `MenuButton.prefab` + `ISubmitHandler`.
 
 ---
 
-### E.10 — Pivô do `Player` na cintura (`y = 1.0`), falta de Prefab/Tag/Layer do Player e `Floor` com `MeshCollider` sem `Static`
-* **Identificação / Localização:** `Player` e `Environment` em [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity#L600-L655) (e linhas 1048-1141).
-* **Descrição técnica:** *(Problema Arquitetural Comprovado)*
-  1. `Player` tem origem no centro da cápsula (`y = 1.0`, `CharacterController.center = 0,0,0`), exigindo offset manual `y = -1.08` em `Hero_Ice` e elevando o pivô de `ThirdPersonCamera` para `y = 2.2m`.
-  2. `Player` não está salvo como Prefab em `Assets/_Project/Player/`, usa `Tag: Untagged` (em vez de `Player`) e Layer `Default (0)`.
-  3. `Floor` plano usa `MeshCollider` não-convexo de espessura zero em vez de `BoxCollider`, e nenhum objeto de `Environment` possui `StaticEditorFlags`.
-* **Consequência prática:** Dificulta mecânicas de agachar (`Crouch`), triggers que identificam a tag `Player`, reutilização do jogador em novas fases, baking futuro de iluminação/oclusão/NavMesh e robustez contra tunneling no piso.
-* **Gravidade:** **Média**.
-* **Correção recomendada:** Padronizar pivô do `Player` nos pés (`y = 0`, `CharacterController.center = (0, 1.0, 0)`, `Hero_Ice.localPosition = (0, -0.08, 0)` ou `(0,0,0)`), definir `Tag = Player` e Layer dedicada `Player`, extrair `Player.prefab`, trocar o `MeshCollider` do `Floor` por `BoxCollider` com espessura (ex.: `y = 0.5m`) e marcar geometria estática do nível como `Static`.
-* **Justificativa técnica:** Convenção universal em estúdios 3D para personagens humanoides e geometria estática de nível.
+### [BAIXO #10] Escrita Atômica no `settings.json`, Padronização de `CreateAssetMenu` e Futuro `AudioMixer`
+- **Localização:** [SettingsManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/SettingsManager.cs#L119-L130) e [GameSettingsConfig.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameSettingsConfig.cs#L5).
+- **Evidência:**
+  - `SaveSettings()` grava direto no arquivo final com `File.WriteAllText(_saveFilePath, json)` (se houver queda de energia/crash durante a escrita, o arquivo pode truncar — embora `LoadSettings` já tenha `try/catch` seguro).
+  - `GameSettingsConfig` usa `menuName = "Game/Config/Game Settings Config"`, enquanto os demais assets usam `"PrototipoMove/..."`.
+  - `musicVolume` e `sfxVolume` já são persistidos em `SettingsData`, aguardando integração futura com um `AudioMixer` (`Master` / `Music` / `SFX`).
+- **Solução recomendada:** Gravar primeiro em `settings.json.tmp` e substituir atomicamente `settings.json`; padronizar `menuName = "PrototipoMove/Core/Game Settings Config"`; e manter o `AudioMixer` mapeado para a etapa de sonorização.
 
 ---
 
-### E.11 — Pequenos detalhes em `IntroManager`, Singletons de `_Core`, Câmeras 2D e `.gitignore`
-* **Identificação / Localização:**
-  * [IntroManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/UI/Intro/IntroManager.cs#L187-L238): falta `null-check` em `videoDisplay`/`logoDisplay` dentro de `PlayVideoItem`/`PlayImageItem` (embora `Awake` os tenha), e o vídeo inicia `Play()` antes do `FadeIn` de `0.8s` e faz `FadeOut` de `0.8s` sobre o último frame já encerrado.
-  * [GameCore.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/GameCore.cs) e [FrameRateManager.cs](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Core/Scripts/FrameRateManager.cs): sem `OnDestroy()` limpando `Instance = null` (assimétrico em relação a `SettingsManager.cs`) e tripla exposição de singletons.
-  * Câmeras de `00_Intro` e `01_MainMenu`: `CullingMask = Everything` e `RenderShadows = On` em cenas puramente 2D Overlay, além de `m_RequireOpaqueTexture: 1` ativo globalmente no `PC_RPAsset` sem shader que o consuma.
-  * [`.gitignore`](file:///c:/Users/User/Documents/Unity/PrototipoMove/.gitignore): falta `*.slnx`, `.vsconfig` (se desejado local) e `/[Pp]rofiler[Cc]aptures/`.
-* **Gravidade:** **Baixa**.
+### [BAIXO #11] Higiene de Hierarchy, Pacotes UPM, `ProjectSettings` e Sincronização de `docs/`
+- **Localização:** [PrototipoMove.unity](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Scenes/PrototipoMove.unity), [Packages/manifest.json](file:///c:/Users/User/Documents/Unity/PrototipoMove/Packages/manifest.json), [ProjectSettings.asset](file:///c:/Users/User/Documents/Unity/PrototipoMove/ProjectSettings/ProjectSettings.asset#L15) e [backlog_decisoes_arquiteturais.md](file:///c:/Users/User/Documents/Unity/PrototipoMove/docs/backlog_decisoes_arquiteturais.md).
+- **Evidência:**
+  - GameObject separador vazio `--- GAMEPLAY ---` ativo na raiz de `PrototipoMove.unity` (`Tag: Untagged`).
+  - Pacotes UPM de template sem uso no projeto: `com.unity.visualscripting`, `com.unity.collab-proxy` (Unity VCS) e `com.unity.multiplayer.center`.
+  - `companyName: DefaultCompany` em `ProjectSettings.asset` (define pasta de `Application.persistentDataPath`) e presets `Mobile_RPAsset`/`SampleSceneProfile` herdados do template inicial.
+  - `docs/backlog_decisoes_arquiteturais.md` ainda lista `GameOver` e retorno ao menu pelo `PauseMenu` como itens futuros, embora já estejam implementados.
+- **Solução recomendada:** Remover `--- GAMEPLAY ---` (mantendo `Player` e `Main Camera` direto na raiz para melhor paralelismo de `Transform` da Unity); remover os 3 pacotes UPM não utilizados pelo Package Manager/CLI; definir `companyName` oficial do estúdio; e atualizar o `backlog_decisoes_arquiteturais.md`.
 
 ---
 
-## F. Melhorias Recomendadas (Evolução Padrão Indie / AAA Proporcional ao Escopo)
+# BLOCO 4 — ROTEIRO DE EXECUÇÃO PARA O SELO "MODELO OURO"
 
-1. **Modularização com Assembly Definitions (`.asmdef`):**
-   * Criar `PrototipoMove.Core.asmdef`, `PrototipoMove.Player.asmdef`, `PrototipoMove.Camera.asmdef` e `PrototipoMove.UI.asmdef` para blindar dependências em tempo de compilação (garantindo que `Core` nunca dependa de `UI` ou `Player`) e acelerar recompilações incrementais.
-2. **Prefab `MenuButton.prefab` + `MenuButtonStyleConfig` (`ScriptableObject`):**
-   * Transformar os botões de `01_MainMenu` em instâncias de um único Prefab reutilizável (que também servirá para os botões de `OptionsPanel`, `CreditsPanel` e futuro `PauseMenu`), centralizando cores, durações e escalas em um `ScriptableObject` de tema visual.
-3. **`ScriptableObjects` de Tuning para Player e Câmera (`PlayerMovementConfig` / `CameraConfig`):**
-   * Mover parâmetros de design (`moveSpeed`, `sprintSpeed`, `jumpHeight`, `gravity`, offsets de câmera, limites de pitch, FOV boost) para assets em `Assets/_Project/Player/Configs/` e `Assets/_Project/Camera/Configs/`, permitindo ajustar o *game feel* sem sujar cenas (`.unity`) no Git!
-4. **Integração de `AudioMixer` no `_Core`:**
-   * Criar um `MainAudioMixer.mixer` com grupos `Master`, `Music` e `SFX` expostos em decibéis (`Mathf.Log10(Mathf.Max(0.0001f, v)) * 20f`), dando função real aos campos `musicVolume` e `sfxVolume` que já existem em `SettingsData` e `DefaultGameSettings.asset`!
-5. **Opção de "Pular Intro" (`Skip Intro`) em `00_Intro`:**
-   * Permitir pular item ou sequência com `Space`/`Enter`/`Escape`/botão `A` (opcionalmente após a primeira abertura ou segurando por `0.5s`), melhorando muito a iteração de testes e a experiência de jogadores recorrentes.
-6. **Análise de Performance & Garbage Collection (Etapa 7/8):**
-   * **Ótima notícia sobre GC no código atual:** Nenhum dos métodos `Update()` ou `LateUpdate()` (`PlayerMovement`, `PlayerAnimator`, `ThirdPersonCamera`, `MenuButtonAnimator`) aloca memória gerenciada (0 bytes/frame de GC nos scripts autorais!). As únicas alocações de coroutines (`new WaitForSecondsRealtime`) ocorrem em transições pontuais da `00_Intro`.
+Para aplicar todas as correções e melhorias com risco zero e histórico Git limpo, recomenda-se dividir em **3 pacotes curtos** (com validação e commit entre cada pacote):
 
----
-
-## G. Pontos Inconclusivos (O Que Exige Teste em Play Mode ou Definição Externa)
-
-Seguindo rigorosamente as Regras 2, 7 e 10, os itens abaixo **não foram presumidos** por dependerem de execução em Play Mode ou inspeção interna de binários de mídia:
-
-1. **Duração real, bitrate efetivo e trilhas de áudio internas dos binários `PsStudio.mp4` e `Actv.mp4`:** Os `.meta` confirmam `enableTranscoding: 1` (`1920×1080`, H.264) e `importAudio: 1`, mas validar se o corte de `0.8s` de fade-in prejudica o impacto sonoro/visual do logo exige assistir à transição em Play Mode (ou consultar `clip.length` / `clip.audioTrackCount` em runtime).
-2. **Sincronia visual Pé-Chão (*Foot Sliding*) e sensação de `sprintBobFrequency = 14`:** A coerência estética entre `moveSpeed = 5 m/s` (`walkAnimSpeed = 1.0`) e `sprintSpeed = 8.5 m/s` (`sprintAnimSpeed = 1.4`) com a passada real de `Ice_Running.anim` só pode ser julgada visualmente em Play Mode.
-3. **Existência de `settings.json` prévio em `Application.persistentDataPath`:** Como esse diretório fica no perfil local do Windows fora do workspace, um `settings.json` antigo salvo em testes anteriores pode sobrescrever os padrões de `DefaultGameSettings.asset` durante o boot.
-
----
-
-## H. Plano de Ação Priorizado
-
-### Prioridade 1 — Bloqueadores Funcionais e Bugs de Alta Gravidade (Fazer Primeiro)
-1. **Corrigir perda de foco de Teclado/Gamepad no `01_MainMenu`** (`m_DeselectOnBackgroundClick = 0` + guarda de recuperação de seleção + remoção dos `\n` extras em `JOGAR` e `CRÉDITOS`).
-2. **Conectar `ThirdPersonCamera` ao `SettingsManager`** (`cameraSensitivity` como multiplicador sobre o ganho base `0.15f` + suporte real a `invertYAxis` + inscrição/desinscrição limpa em `OnSettingsApplied`).
-3. **Limpar física e estrutura do `Player` em `PrototipoMove`** (desativar/remover os 13 `CapsuleCollider` estáticos dos ossos de `Hero_Ice`, ajustar pivô do `Player` para os pés, aplicar `Tag: Player` + Layer `Player`, trocar `MeshCollider` do `Floor` por `BoxCollider` e extrair `Player.prefab`).
-4. **Habilitar `PrototipoMove.unity` no `EditorBuildSettings`** e conectar o fluxo real de botões em `MainMenuController` usando `UIPanel` (incluindo `Play → PrototipoMove` e `Quit`).
-
-### Prioridade 2 — Desacoplamento de Input, Câmera 3D e Higiene de Projeto (Curto Prazo)
-5. **Unificar Input via `InputSystem_Actions.inputactions` (`InputReader`)**, removendo `Keyboard.current`/`Mouse.current` hardcoded de `PlayerMovement` e `ThirdPersonCamera`, apontando os `EventSystem` para o mesmo asset e movendo o gerenciamento de cursor/`Escape` para fora da câmera.
-6. **Ajustar câmera e renderização de `PrototipoMove.unity`** (`near clip = 0.1m` < `cameraRadius = 0.25m`, `far clip` coerente com cenário/fog/shadow distance, eliminar AA duplicado `4x MSAA + SMAA`, marcar cenário como `Static`, otimizar câmeras 2D de `00_Intro`/`01_MainMenu`).
-7. **Corrigir animação de salto (`Ice_Jump` sem loop aéreo + *grounded grace timer*)** para evitar repetição no ar e falsos gatilhos em rampas.
-8. **Higiene de Git e `_Core`** (adicionar `*.slnx` e `ProfilerCaptures/` ao `.gitignore`, completar `OnDestroy` em `GameCore`/`FrameRateManager` e consolidar acesso via `GameCore.Instance`).
-
-### Prioridade 3 — Escalabilidade de Produção Indie/AAA (Médio Prazo)
-9. **Extrair `MenuButton.prefab` + `ScriptableObjects` de configuração (`PlayerMovementConfig`, `CameraConfig`, `MenuButtonStyleConfig`)** e implementar os painéis reais de `OptionsPanel` (conectado ao `SettingsManager` + `MainAudioMixer`) e `CreditsPanel`.
-10. **Adicionar `.asmdef` por domínio (`Core`, `Player`, `Camera`, `UI`)** e remover pacotes UPM de template não utilizados (`visualscripting`, `timeline`, `collab-proxy`, `multiplayer.center`).
+| Ordem | Pacote de Entrega | Escopo Exato |
+| :---: | :--- | :--- |
+| **1º** | **Blindagem Funcional e Core** *(Alto Impacto / Rápido)* | • Resolver **[Alto #1]**: remover `ConfirmationModal` duplicado de `01_MainMenu.unity` e unificar `MainMenuController` no `UIManager.ShowConfirmation`.<br>• Resolver **[Alto #2]**: conectar `ThirdPersonCamera` ao `SettingsManager` (`cameraSensitivity` + `invertYAxis`).<br>• Resolver **[Médio #4]** e **[Médio #5]**: limpar vínculo *Project-wide Actions* conflitante, adicionar reset `SubsystemRegistration` em `GameCore`, `SettingsManager` e `FrameRateManager`, escrita atômica em `SettingsManager` (**[Baixo #10]**) e higiene rápida de UI/cena (`PauseMenu` Layer `UI`, `RaycastTarget` nos cards, `GraphicRaycaster` ociosos e remoção de `--- GAMEPLAY ---` — **[Baixo #9 e #11]**). |
+| **2º** | **Modularização Real, `.asmdef` e Transição Global** | • Resolver **[Médio #3]**: mover `MenuButtonAnimator` para `UI/Shared`, mover `DemoEndTrigger` para `Interactables`, desacoplar `GameCore` de `PrototipoMove.UI` e abstrair alvo de `ThirdPersonCamera` / `Enemies` por interfaces em `PrototipoMove.Core`.<br>• Criar Assembly Definitions (`.asmdef`) por módulo (`Core`, `Player`, `Camera`, `Enemies`, `UI`, `Interactables`).<br>• Resolver **[Médio #7]**: centralizar `SceneTransitionService` leve no `_Core`, eliminando as 5 rotinas repetidas de troca de cena. |
+| **3º** | **Data-Driven 100%, Física e Limpeza Final de Template** | • Resolver **[Médio #6]**: criar `PlayerMovementConfig` e `ThirdPersonCameraConfig` (`ScriptableObjects`) e extrair `Player.prefab` + `GameplayCamera.prefab`.<br>• Resolver **[Baixo #8]** e **[Baixo #11]**: configurar Layers (`Player`, `Enemy`, `Trigger`) + enxugar `LayerCollisionMatrix`, trocar `MeshCollider` do `Floor` por `BoxCollider`, remover pacotes UPM sem uso (`visualscripting`, `collab-proxy`, `multiplayer.center`) e sincronizar `backlog_decisoes_arquiteturais.md`. |
