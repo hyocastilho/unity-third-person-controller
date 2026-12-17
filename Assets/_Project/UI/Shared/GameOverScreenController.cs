@@ -88,6 +88,7 @@ namespace PrototipoMove.UI
             if (_isTransitioning || OwnerManager == null)
                 return;
 
+            UIManager.TryPlaySound(UISoundId.Confirm);
             OwnerManager.ShowConfirmation(
                 quitModalTitle,
                 quitModalMessage,
@@ -118,6 +119,7 @@ namespace PrototipoMove.UI
             }
 
             _isTransitioning = true;
+            UIManager.TryPlaySound(UISoundId.Confirm);
             EnsurePanel();
             Panel.SetInteractable(false);
 

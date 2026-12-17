@@ -164,19 +164,20 @@ namespace PrototipoMove.UI
 
         private void HandleConfirmClicked()
         {
-            ResolveModalAction(_onConfirm, _closeOnConfirm);
+            ResolveModalAction(_onConfirm, _closeOnConfirm, UISoundId.Confirm);
         }
 
         private void HandleCancelClicked()
         {
-            ResolveModalAction(_onCancel, _closeOnCancel);
+            ResolveModalAction(_onCancel, _closeOnCancel, UISoundId.Cancel);
         }
 
-        private void ResolveModalAction(Action callback, bool shouldClose)
+        private void ResolveModalAction(Action callback, bool shouldClose, UISoundId soundId)
         {
             if (!IsOpen || _isTransitioning)
                 return;
 
+            UIManager.TryPlaySound(soundId);
             EnsurePanel();
             _isTransitioning = true;
             IsOpen = false;

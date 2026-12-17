@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using PrototipoMove.Core;
 using UnityEngine;
@@ -65,6 +66,15 @@ namespace PrototipoMove.UI
         {
             _isTransitioning = false;
             base.OnPush();
+            UIManager.TryPlaySound(UISoundId.PauseOpen);
+        }
+
+        public override void OnPop(Action onHidden = null)
+        {
+            if (!_isTransitioning)
+                UIManager.TryPlaySound(UISoundId.PauseClose);
+
+            base.OnPop(onHidden);
         }
 
         public override void OnResume(GameObject restoreFocusTarget)
@@ -86,6 +96,7 @@ namespace PrototipoMove.UI
             if (_isTransitioning)
                 return;
 
+            UIManager.TryPlaySound(UISoundId.Confirm);
             Debug.Log("[PauseMenuController] Botão 'OPÇÕES' clicado (painel reservado para a v5).");
         }
 
@@ -94,6 +105,7 @@ namespace PrototipoMove.UI
             if (_isTransitioning || OwnerManager == null)
                 return;
 
+            UIManager.TryPlaySound(UISoundId.Confirm);
             OwnerManager.ShowConfirmation(
                 mainMenuModalTitle,
                 mainMenuModalMessage,
@@ -109,6 +121,7 @@ namespace PrototipoMove.UI
             if (_isTransitioning || OwnerManager == null)
                 return;
 
+            UIManager.TryPlaySound(UISoundId.Confirm);
             OwnerManager.ShowConfirmation(
                 quitModalTitle,
                 quitModalMessage,

@@ -18,6 +18,7 @@ namespace PrototipoMove.UI
         [SerializeField] private EventSystem persistentEventSystem;
         [SerializeField] private Transform screensContainer;
         [SerializeField] private UIScreenRegistry screenRegistry;
+        [SerializeField] private UIAudioPlayer uiAudioPlayer;
 
         [Header("Camada Fixa de Gameplay (HUD)")]
         [SerializeField] private PlayerHUDController playerHudPrefab;
@@ -40,6 +41,21 @@ namespace PrototipoMove.UI
 
         public bool HasActiveScreens => _screenStack.Count > 0;
 
+        public void PlaySound(UISoundId soundId)
+        {
+            if (uiAudioPlayer != null)
+                uiAudioPlayer.Play(soundId);
+        }
+
+        public static void TryPlaySound(UISoundId soundId)
+        {
+            GameCore core = GameCore.Instance;
+            if (core == null || core.IsQuitting || core.UI == null)
+                return;
+
+            core.UI.PlaySound(soundId);
+        }
+
         public void Initialize(GameStateManager gameState, InputManager inputManager)
         {
             if (_isInitialized)
@@ -50,6 +66,12 @@ namespace PrototipoMove.UI
 
             if (screensContainer == null)
                 screensContainer = transform;
+
+            if (uiAudioPlayer == null)
+                uiAudioPlayer = GetComponent<UIAudioPlayer>();
+
+            if (uiAudioPlayer != null)
+                uiAudioPlayer.Initialize();
 
             if (_inputManager != null)
             {

@@ -118,6 +118,7 @@ namespace PrototipoMove.UI.MainMenu
             }
 
             _isTransitioning = true;
+            UIManager.TryPlaySound(UISoundId.Confirm);
             StartCoroutine(LoadPlaySceneRoutine());
         }
 
@@ -168,11 +169,19 @@ namespace PrototipoMove.UI.MainMenu
 
         private void OnOptionsClicked()
         {
+            if (_isTransitioning)
+                return;
+
+            UIManager.TryPlaySound(UISoundId.Confirm);
             Debug.Log("[MainMenuController] Botão 'OPÇÕES' clicado (painel reservado para a v5).");
         }
 
         private void OnCreditsClicked()
         {
+            if (_isTransitioning)
+                return;
+
+            UIManager.TryPlaySound(UISoundId.Confirm);
             Debug.Log("[MainMenuController] Botão 'CRÉDITOS' clicado (painel reservado para a v5).");
         }
 
@@ -180,6 +189,8 @@ namespace PrototipoMove.UI.MainMenu
         {
             if (_isTransitioning)
                 return;
+
+            UIManager.TryPlaySound(UISoundId.Confirm);
 
             if (confirmationModal == null)
             {

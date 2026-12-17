@@ -42,6 +42,7 @@ namespace PrototipoMove.UI.MainMenu
         private bool _isSelected;
         private bool _isPressed;
         private bool _isAnimating;
+        private bool _isPointerHoverSelecting;
 
         private void Awake()
         {
@@ -70,6 +71,7 @@ namespace PrototipoMove.UI.MainMenu
             _isSelected = false;
             _isPressed = false;
             _isAnimating = false;
+            _isPointerHoverSelecting = false;
             ResetVisualStateImmediate();
         }
 
@@ -189,12 +191,21 @@ namespace PrototipoMove.UI.MainMenu
             // Transfere o foco único do EventSystem para este botão
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != gameObject)
             {
-                EventSystem.current.SetSelectedGameObject(gameObject);
+                _isPointerHoverSelecting = true;
+                try
+                {
+                    EventSystem.current.SetSelectedGameObject(gameObject);
+                }
+                finally
+                {
+                    _isPointerHoverSelecting = false;
+                }
             }
             else if (!_isSelected)
             {
                 _isSelected = true;
                 _isAnimating = true;
+                UIManager.TryPlaySound(UISoundId.Hover);
             }
         }
 
@@ -231,8 +242,16 @@ namespace PrototipoMove.UI.MainMenu
             if (!_button.IsInteractable())
                 return;
 
+            bool wasAlreadySelected = _isSelected;
             _isSelected = true;
             _isAnimating = true;
+
+            // Toca Hover apenas em navegação real do usuário (mouse ou teclado/controle via AxisEventData),
+            // ignorando SetSelectedGameObject programático na abertura/restauração de foco de telas e modais.
+            if (!wasAlreadySelected && (_isPointerHoverSelecting || eventData is AxisEventData))
+            {
+                UIManager.TryPlaySound(UISoundId.Hover);
+            }
         }
 
         public void OnDeselect(BaseEventData eventData)
