@@ -1,0 +1,16 @@
+{
+    "name": "PrototipoMove.Interactables",
+    "rootNamespace": "PrototipoMove.Interactables",
+    "references": [
+        "PrototipoMove.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace PrototipoMove.Player
 {
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerMovement : MonoBehaviour
+    public class PlayerMovement : MonoBehaviour, ICameraFollowTarget
     {
         [Header("Referências")]
         [SerializeField] private Transform cameraTransform;

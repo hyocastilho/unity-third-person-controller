@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace PrototipoMove.UI.MainMenu
+namespace PrototipoMove.UI
 {
     [RequireComponent(typeof(Button))]
     public class MenuButtonAnimator : MonoBehaviour,

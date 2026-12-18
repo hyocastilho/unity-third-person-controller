@@ -108,6 +108,24 @@ namespace PrototipoMove.UI.MainMenu
             if (_isTransitioning)
                 return;
 
+            GameCore core = GameCore.Instance;
+            if (core != null && core.SceneTransition != null)
+            {
+                if (mainMenuPanel != null)
+                    mainMenuPanel.SetInteractable(false);
+
+                if (core.SceneTransition.TransitionToScene(playSceneName, playFadeOutDuration, fadeInDuration: 0.35f, fallbackStateOnError: GameState.MainMenu))
+                {
+                    _isTransitioning = true;
+                    UIManager.TryPlaySound(UISoundId.Confirm);
+                    return;
+                }
+
+                if (mainMenuPanel != null)
+                    mainMenuPanel.SetInteractable(true);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(playSceneName) || !Application.CanStreamedLevelBeLoaded(playSceneName))
             {
                 Debug.LogWarning($"[MainMenuController] Cena '{playSceneName}' não encontrada ou desabilitada nos Build Settings.");
@@ -116,52 +134,7 @@ namespace PrototipoMove.UI.MainMenu
 
             _isTransitioning = true;
             UIManager.TryPlaySound(UISoundId.Confirm);
-            StartCoroutine(LoadPlaySceneRoutine());
-        }
-
-        private IEnumerator LoadPlaySceneRoutine()
-        {
-            if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-                GameCore.Instance.GameState.SetState(GameState.Loading);
-
-            if (mainMenuPanel != null)
-                mainMenuPanel.SetInteractable(false);
-
-            if (fadeOverlay != null)
-            {
-                fadeOverlay.gameObject.SetActive(true);
-                yield return FadeOverlayRoutine(0f, 1f, playFadeOutDuration);
-            }
-
-            AsyncOperation loadOperation = SceneManager.LoadSceneAsync(playSceneName, LoadSceneMode.Single);
-            if (loadOperation == null)
-            {
-                Debug.LogError($"[MainMenuController] Falha ao iniciar carregamento da cena '{playSceneName}'.");
-                _isTransitioning = false;
-
-                if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-                    GameCore.Instance.GameState.SetState(GameState.MainMenu, force: true);
-
-                if (fadeOverlay != null)
-                {
-                    SetFadeAlpha(0f);
-                    fadeOverlay.gameObject.SetActive(false);
-                }
-
-                if (mainMenuPanel != null)
-                    mainMenuPanel.SetInteractable(true);
-
-                if (playButton != null && EventSystem.current != null)
-                {
-                    EventSystem.current.SetSelectedGameObject(null);
-                    EventSystem.current.SetSelectedGameObject(playButton.gameObject);
-                }
-
-                yield break;
-            }
-
-            while (!loadOperation.isDone)
-                yield return null;
+            SceneManager.LoadSceneAsync(playSceneName, LoadSceneMode.Single);
         }
 
         private void OnOptionsClicked()
@@ -189,7 +162,7 @@ namespace PrototipoMove.UI.MainMenu
 
             UIManager.TryPlaySound(UISoundId.Confirm);
 
-            UIManager ui = GameCore.Instance != null ? GameCore.Instance.UI : null;
+            IUIService ui = GameCore.Instance != null ? GameCore.Instance.UI : null;
             if (ui == null)
             {
                 Debug.LogWarning("[MainMenuController] UIManager global indisponível. Encerrando diretamente.");
@@ -201,7 +174,7 @@ namespace PrototipoMove.UI.MainMenu
             if (mainMenuPanel != null)
                 mainMenuPanel.SetInteractable(false);
 
-            ConfirmationModal modal = ui.ShowConfirmation(
+            bool opened = ui.ShowConfirmationDialog(
                 quitModalTitle,
                 quitModalMessage,
                 quitConfirmLabel,
@@ -211,11 +184,8 @@ namespace PrototipoMove.UI.MainMenu
                 focusCancelByDefault: true,
                 closeOnConfirm: false);
 
-            if (modal == null)
-            {
-                if (mainMenuPanel != null)
-                    mainMenuPanel.SetInteractable(true);
-            }
+            if (!opened && mainMenuPanel != null)
+                mainMenuPanel.SetInteractable(true);
         }
 
         private void HandleQuitCancelled()

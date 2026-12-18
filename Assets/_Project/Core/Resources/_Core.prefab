@@ -93,6 +93,7 @@ GameObject:
   - component: {fileID: 2437342967228010227}
   - component: {fileID: 5685620449337527165}
   - component: {fileID: 4548037824583542137}
+  - component: {fileID: 2123206215482816339}
   m_Layer: 0
   m_Name: _Core
   m_TagString: Untagged
@@ -181,6 +182,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8d17ea6c14b9ff4428c0866bd9a64fae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Core.GameStateManager
+--- !u!114 &2123206215482816339
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5768931661951128150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20a384d4787cd564a83f8c9f3f0be8ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PrototipoMove.Core::PrototipoMove.Core.SceneTransitionService
+  defaultFadeOutDuration: 0.35
+  defaultFadeInDuration: 0.35
+  fadeColor: {r: 0, g: 0, b: 0, a: 1}
+  overlaySortingOrder: 999
 --- !u!1 &6602029434145615996
 GameObject:
   m_ObjectHideFlags: 0

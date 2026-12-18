@@ -1,0 +1,16 @@
+{
+    "name": "PrototipoMove.Enemies",
+    "rootNamespace": "PrototipoMove.Enemies",
+    "references": [
+        "PrototipoMove.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

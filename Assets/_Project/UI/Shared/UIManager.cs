@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using PrototipoMove.Core;
-using PrototipoMove.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -12,7 +11,7 @@ namespace PrototipoMove.UI
     /// <summary>
     /// Gerencia o UIRoot persistente, o EventSystem único, o cache/pool de telas e a pilha LIFO de navegação.
     /// </summary>
-    public class UIManager : MonoBehaviour
+    public class UIManager : MonoBehaviour, IUIService
     {
         [Header("Infraestrutura Persistente")]
         [SerializeField] private EventSystem persistentEventSystem;
@@ -32,7 +31,7 @@ namespace PrototipoMove.UI
         private GameStateManager _gameState;
         private InputManager _inputManager;
         private PlayerHUDController _playerHudInstance;
-        private PlayerVitals _observedPlayer;
+        private IPlayerVitalsProvider _observedPlayer;
         private Coroutine _deathScreenCoroutine;
         private int _lastActionFrame = -1;
         private bool _isTransitioningScreen;
@@ -50,10 +49,10 @@ namespace PrototipoMove.UI
         public static void TryPlaySound(UISoundId soundId)
         {
             GameCore core = GameCore.Instance;
-            if (core == null || core.IsQuitting || core.UI == null)
+            if (core == null || core.IsQuitting || !(core.UI is UIManager uiManager))
                 return;
 
-            core.UI.PlaySound(soundId);
+            uiManager.PlaySound(soundId);
         }
 
         public void Initialize(GameStateManager gameState, InputManager inputManager)
@@ -82,11 +81,11 @@ namespace PrototipoMove.UI
             if (_gameState != null)
                 _gameState.OnStateChanged += HandleGameStateChanged;
 
-            PlayerVitals.OnActivePlayerChanged += HandleActivePlayerChanged;
+            ActivePlayerRegistry.OnChanged += HandleActivePlayerChanged;
             SceneManager.sceneLoaded += HandleSceneLoaded;
 
             EnsurePersistentUIPrewarmedForState(_gameState != null ? _gameState.CurrentState : GameState.Gameplay);
-            BindObservedPlayer(PlayerVitals.Active);
+            BindObservedPlayer(ActivePlayerRegistry.Current);
             EnsureSingleEventSystem();
             _isInitialized = true;
         }
@@ -95,7 +94,7 @@ namespace PrototipoMove.UI
         {
             StopDeathScreenCoroutine();
             UnbindObservedPlayer();
-            PlayerVitals.OnActivePlayerChanged -= HandleActivePlayerChanged;
+            ActivePlayerRegistry.OnChanged -= HandleActivePlayerChanged;
 
             if (_inputManager != null)
             {
@@ -168,6 +167,29 @@ namespace PrototipoMove.UI
                     cachedScreen.OnPopImmediate();
                 }
             }
+        }
+
+        bool IUIService.ShowConfirmationDialog(
+            string title,
+            string message,
+            string confirmLabel,
+            string cancelLabel,
+            Action onConfirm,
+            Action onCancel,
+            bool focusCancelByDefault,
+            bool closeOnConfirm,
+            bool closeOnCancel)
+        {
+            return ShowConfirmation(
+                title,
+                message,
+                confirmLabel,
+                cancelLabel,
+                onConfirm,
+                onCancel,
+                focusCancelByDefault,
+                closeOnConfirm,
+                closeOnCancel) != null;
         }
 
         public ConfirmationModal ShowConfirmation(
@@ -382,7 +404,7 @@ namespace PrototipoMove.UI
                 PopAllImmediate();
         }
 
-        private void HandleActivePlayerChanged(PlayerVitals activePlayer)
+        private void HandleActivePlayerChanged(IPlayerVitalsProvider activePlayer)
         {
             BindObservedPlayer(activePlayer);
 
@@ -390,9 +412,9 @@ namespace PrototipoMove.UI
                 InitializePlayerHud();
         }
 
-        private void BindObservedPlayer(PlayerVitals nextPlayer)
+        private void BindObservedPlayer(IPlayerVitalsProvider nextPlayer)
         {
-            if (_observedPlayer == nextPlayer)
+            if (ReferenceEquals(_observedPlayer, nextPlayer))
                 return;
 
             UnbindObservedPlayer();

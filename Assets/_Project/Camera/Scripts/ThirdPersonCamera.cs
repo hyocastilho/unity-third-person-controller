@@ -1,5 +1,4 @@
 using PrototipoMove.Core;
-using PrototipoMove.Player;
 using UnityEngine;
 
 namespace PrototipoMove.Camera
@@ -61,7 +60,7 @@ namespace PrototipoMove.Camera
 
         // Referências automáticas do Player, Core e Câmera
         private CharacterController targetController;
-        private PlayerMovement targetMovement;
+        private ICameraFollowTarget targetMovement;
         private UnityEngine.Camera cam;
         private InputManager inputManager;
         private GameStateManager gameStateManager;
@@ -91,7 +90,7 @@ namespace PrototipoMove.Camera
             if (target != null)
             {
                 targetController = target.GetComponent<CharacterController>();
-                targetMovement = target.GetComponent<PlayerMovement>();
+                targetMovement = target.GetComponent<ICameraFollowTarget>();
 
                 yaw = target.eulerAngles.y;
                 pitch = Mathf.Clamp(initialPitch, minPitch, maxPitch);

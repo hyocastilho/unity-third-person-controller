@@ -112,6 +112,25 @@ namespace PrototipoMove.UI
 
         private void LoadTargetScene(string sceneName)
         {
+            if (_isTransitioning)
+                return;
+
+            GameCore core = GameCore.Instance;
+            if (core != null && core.SceneTransition != null)
+            {
+                EnsurePanel();
+                Panel.SetInteractable(false);
+                if (core.SceneTransition.TransitionToScene(sceneName, fallbackStateOnError: GameState.GameOver))
+                {
+                    _isTransitioning = true;
+                    UIManager.TryPlaySound(UISoundId.Confirm);
+                    return;
+                }
+
+                Panel.SetInteractable(true);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
             {
                 Debug.LogWarning($"[GameOverScreenController] Cena '{sceneName}' não encontrada ou desabilitada nos Build Settings.");
@@ -122,29 +141,9 @@ namespace PrototipoMove.UI
             UIManager.TryPlaySound(UISoundId.Confirm);
             EnsurePanel();
             Panel.SetInteractable(false);
-
-            if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-            {
-                GameCore.Instance.GameState.SetState(GameState.Loading);
-            }
-
-            StartCoroutine(LoadSceneRoutine(sceneName));
-        }
-
-        private IEnumerator LoadSceneRoutine(string sceneName)
-        {
-            AsyncOperation loadOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
-            if (loadOperation == null)
-            {
-                Debug.LogError($"[GameOverScreenController] Falha ao iniciar carregamento da cena '{sceneName}'.");
-                _isTransitioning = false;
-                if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-                    GameCore.Instance.GameState.SetState(GameState.GameOver, force: true);
-                yield break;
-            }
-
-            while (!loadOperation.isDone)
-                yield return null;
+            if (core != null && core.GameState != null)
+                core.GameState.SetState(GameState.Loading);
+            SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
         }
 
         private void ConfigureMainMenuNavigationWithoutQuit()

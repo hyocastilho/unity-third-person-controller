@@ -1,5 +1,4 @@
 using PrototipoMove.Core;
-using PrototipoMove.Player;
 using UnityEngine;
 
 namespace PrototipoMove.Enemies
@@ -62,7 +61,7 @@ namespace PrototipoMove.Enemies
 
             _attackCooldownTimer = Mathf.Max(0f, _attackCooldownTimer - Time.deltaTime);
 
-            PlayerVitals target = PlayerVitals.Active;
+            IPlayerVitalsProvider target = ActivePlayerRegistry.Current;
             Vector3 horizontalMove = EvaluateStateAndMovement(target);
 
             ApplyGravity();
@@ -70,7 +69,7 @@ namespace PrototipoMove.Enemies
             SetMovingAnim(horizontalMove.sqrMagnitude > 0.01f);
         }
 
-        private Vector3 EvaluateStateAndMovement(PlayerVitals target)
+        private Vector3 EvaluateStateAndMovement(IPlayerVitalsProvider target)
         {
             if (_state == EnemyState.Attack)
                 return UpdateAttackState(target);
@@ -78,7 +77,7 @@ namespace PrototipoMove.Enemies
             if (target == null || target.IsDead)
                 return UpdateReturnOrIdle(allowReengage: false, target: null);
 
-            float distToTarget = CombatValidationUtility.HorizontalDistance(transform.position, target.transform.position);
+            float distToTarget = CombatValidationUtility.HorizontalDistance(transform.position, target.Transform.position);
             float distFromHome = CombatValidationUtility.HorizontalDistance(transform.position, _homePosition);
 
             if (distFromHome > config.LeashRange && _state != EnemyState.Idle)
@@ -117,7 +116,7 @@ namespace PrototipoMove.Enemies
             }
         }
 
-        private Vector3 UpdateChaseState(PlayerVitals target, float distToTarget)
+        private Vector3 UpdateChaseState(IPlayerVitalsProvider target, float distToTarget)
         {
             bool hasSight = HasSightToTarget(target, config.MaxDetectionHeightDiff);
             if (hasSight)
@@ -131,7 +130,7 @@ namespace PrototipoMove.Enemies
                 return Vector3.zero;
             }
 
-            Vector3 toTarget = target.transform.position - transform.position;
+            Vector3 toTarget = target.Transform.position - transform.position;
             toTarget.y = 0f;
 
             if (distToTarget <= config.AttackRange)
@@ -155,13 +154,13 @@ namespace PrototipoMove.Enemies
             return moveDir * config.MoveSpeed;
         }
 
-        private Vector3 UpdateAttackState(PlayerVitals target)
+        private Vector3 UpdateAttackState(IPlayerVitalsProvider target)
         {
             _attackTimer += Time.deltaTime;
 
             if (target != null && !target.IsDead)
             {
-                Vector3 toTarget = target.transform.position - transform.position;
+                Vector3 toTarget = target.Transform.position - transform.position;
                 toTarget.y = 0f;
                 RotateTowardsDirection(toTarget);
 
@@ -170,7 +169,7 @@ namespace PrototipoMove.Enemies
                     _hasDealtDamageThisSwing = true;
                     if (CombatValidationUtility.CanConnectMeleeHit(
                             transform,
-                            target.transform.position,
+                            target.Transform.position,
                             config.AttackRange + config.AttackHitRangeBuffer,
                             config.MaxAttackHeightDiff,
                             config.AttackHitHalfAngle,
@@ -178,7 +177,7 @@ namespace PrototipoMove.Enemies
                             config.MeleeObstructionRadius,
                             config.ObstacleLayers))
                     {
-                        ((IDamageable)target).ApplyDamage(config.AttackDamage);
+                        target.ApplyDamage(config.AttackDamage);
                     }
                 }
             }
@@ -193,13 +192,13 @@ namespace PrototipoMove.Enemies
             return Vector3.zero;
         }
 
-        private Vector3 UpdateReturnOrIdle(bool allowReengage, PlayerVitals target)
+        private Vector3 UpdateReturnOrIdle(bool allowReengage, IPlayerVitalsProvider target)
         {
             if (allowReengage && target != null)
             {
                 _timeSinceLastSight = 0f;
                 _state = EnemyState.Chase;
-                return UpdateChaseState(target, CombatValidationUtility.HorizontalDistance(transform.position, target.transform.position));
+                return UpdateChaseState(target, CombatValidationUtility.HorizontalDistance(transform.position, target.Transform.position));
             }
 
             Vector3 toHome = _homePosition - transform.position;
@@ -256,14 +255,14 @@ namespace PrototipoMove.Enemies
                 animator.SetBool(IsMovingHash, isMoving);
         }
 
-        private bool HasSightToTarget(PlayerVitals target, float maxHeightDiff)
+        private bool HasSightToTarget(IPlayerVitalsProvider target, float maxHeightDiff)
         {
             if (target == null || config == null)
                 return false;
 
             return CombatValidationUtility.HasLineOfSight(
                 transform.position,
-                target.transform.position,
+                target.Transform.position,
                 maxHeightDiff,
                 config.LosHeightOffset,
                 config.ObstacleLayers);

@@ -1,5 +1,4 @@
 using System;
-using PrototipoMove.UI;
 using UnityEngine;
 
 namespace PrototipoMove.Core
@@ -22,7 +21,8 @@ namespace PrototipoMove.Core
         public SettingsManager Settings { get; private set; }
         public InputManager Input { get; private set; }
         public GameStateManager GameState { get; private set; }
-        public UIManager UI { get; private set; }
+        public IUIService UI { get; private set; }
+        public SceneTransitionService SceneTransition { get; private set; }
         public bool IsQuitting { get; private set; }
 
         /// <summary>
@@ -69,17 +69,21 @@ namespace PrototipoMove.Core
 
         private void InitializeSubsystems()
         {
-            // Ordem determinística: FPS, configurações, Input, GameState e UI persistente
+            // Ordem determinística: FPS, configurações, Input, GameState, Transição Global e UI persistente
             FrameRate = GetComponent<FrameRateManager>();
             Settings = GetComponent<SettingsManager>();
             Input = GetComponent<InputManager>();
             GameState = GetComponent<GameStateManager>();
-            UI = GetComponentInChildren<UIManager>(true);
+            SceneTransition = GetComponent<SceneTransitionService>();
+            if (SceneTransition == null)
+                SceneTransition = gameObject.AddComponent<SceneTransitionService>();
+            UI = GetComponentInChildren<IUIService>(true);
 
             FrameRate.Initialize();
             Settings.Initialize(FrameRate);
             Input.Initialize();
             GameState.Initialize(Input);
+            SceneTransition.Initialize(GameState);
 
             if (UI != null)
                 UI.Initialize(GameState, Input);

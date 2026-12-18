@@ -8,7 +8,7 @@ namespace PrototipoMove.Player
     /// Model de vida (HP) e armadura (escudo absorvente) do Player, desacoplado da UI por eventos.
     /// Compatível com Enter Play Mode Options (Domain Reload desativado).
     /// </summary>
-    public class PlayerVitals : MonoBehaviour, IDamageable
+    public class PlayerVitals : MonoBehaviour, IPlayerVitalsProvider
     {
         private const int FallbackMaxHealth = 100;
         private const int FallbackMaxArmor = 25;
@@ -26,6 +26,8 @@ namespace PrototipoMove.Player
         [Header("Configuração de Dados")]
         [SerializeField] private PlayerVitalsConfig config;
 
+        public Transform Transform => transform;
+        public bool IsActiveAndEnabled => isActiveAndEnabled;
         public int CurrentHealth { get; private set; }
         public int MaxHealth { get; private set; }
         public int CurrentArmor { get; private set; }
@@ -51,6 +53,7 @@ namespace PrototipoMove.Player
             if (Active != this)
             {
                 Active = this;
+                ActivePlayerRegistry.Register(this);
                 OnActivePlayerChanged?.Invoke(this);
             }
         }
@@ -176,6 +179,7 @@ namespace PrototipoMove.Player
             if (Active == this)
             {
                 Active = null;
+                ActivePlayerRegistry.Unregister(this);
                 OnActivePlayerChanged?.Invoke(null);
             }
         }

@@ -1,12 +1,11 @@
 using PrototipoMove.Core;
-using PrototipoMove.Player;
 using UnityEngine;
 
 namespace PrototipoMove.UI
 {
     /// <summary>
     /// Presenter do HUD do Player.
-    /// Conecta-se dinamicamente ao PlayerVitals ativo e exibe o Canvas somente durante GameState.Gameplay.
+    /// Conecta-se dinamicamente ao IPlayerVitalsProvider ativo e exibe o Canvas somente durante GameState.Gameplay.
     /// </summary>
     [RequireComponent(typeof(Canvas))]
     public class PlayerHUDController : MonoBehaviour
@@ -17,7 +16,7 @@ namespace PrototipoMove.UI
         [SerializeField] private StatBarView armorBar;
 
         private GameStateManager _gameState;
-        private PlayerVitals _boundPlayer;
+        private IPlayerVitalsProvider _boundPlayer;
         private bool _isPlayerBound;
         private bool _isInitialized;
 
@@ -42,21 +41,21 @@ namespace PrototipoMove.UI
             if (hudCanvas == null)
                 hudCanvas = GetComponent<Canvas>();
 
-            PlayerVitals.OnActivePlayerChanged += HandleActivePlayerChanged;
+            ActivePlayerRegistry.OnChanged += HandleActivePlayerChanged;
 
             if (_gameState != null)
                 _gameState.OnStateChanged += HandleGameStateChanged;
 
             _isInitialized = true;
 
-            BindPlayer(PlayerVitals.Active);
+            BindPlayer(ActivePlayerRegistry.Current);
             RefreshVisibility();
         }
 
         private void OnDestroy()
         {
             UnbindCurrentPlayer();
-            PlayerVitals.OnActivePlayerChanged -= HandleActivePlayerChanged;
+            ActivePlayerRegistry.OnChanged -= HandleActivePlayerChanged;
 
             if (_gameState != null)
                 _gameState.OnStateChanged -= HandleGameStateChanged;
@@ -64,7 +63,7 @@ namespace PrototipoMove.UI
             _isInitialized = false;
         }
 
-        private void HandleActivePlayerChanged(PlayerVitals activePlayer)
+        private void HandleActivePlayerChanged(IPlayerVitalsProvider activePlayer)
         {
             BindPlayer(activePlayer);
         }
@@ -74,9 +73,9 @@ namespace PrototipoMove.UI
             RefreshVisibility();
         }
 
-        private void BindPlayer(PlayerVitals nextPlayer)
+        private void BindPlayer(IPlayerVitalsProvider nextPlayer)
         {
-            if (_isPlayerBound && _boundPlayer == nextPlayer)
+            if (_isPlayerBound && ReferenceEquals(_boundPlayer, nextPlayer))
             {
                 RefreshVisibility();
                 return;
@@ -138,7 +137,7 @@ namespace PrototipoMove.UI
 
         private void RefreshVisibility()
         {
-            bool hasActivePlayer = _isPlayerBound && _boundPlayer != null && _boundPlayer.isActiveAndEnabled;
+            bool hasActivePlayer = _isPlayerBound && _boundPlayer != null && _boundPlayer.IsActiveAndEnabled;
             bool isGameplay = _gameState != null && _gameState.CurrentState == GameState.Gameplay;
             bool shouldShow = hasActivePlayer && isGameplay;
 

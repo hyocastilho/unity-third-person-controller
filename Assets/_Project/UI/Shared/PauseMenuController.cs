@@ -137,6 +137,21 @@ namespace PrototipoMove.UI
             if (_isTransitioning)
                 return;
 
+            GameCore core = GameCore.Instance;
+            if (core != null && core.SceneTransition != null)
+            {
+                EnsurePanel();
+                Panel.SetInteractable(false);
+                if (core.SceneTransition.TransitionToScene(mainMenuSceneName, fallbackStateOnError: GameState.Gameplay))
+                {
+                    _isTransitioning = true;
+                    return;
+                }
+
+                Panel.SetInteractable(true);
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(mainMenuSceneName) || !Application.CanStreamedLevelBeLoaded(mainMenuSceneName))
             {
                 Debug.LogWarning($"[PauseMenuController] Cena '{mainMenuSceneName}' não encontrada ou desabilitada nos Build Settings.");
@@ -146,11 +161,9 @@ namespace PrototipoMove.UI
             _isTransitioning = true;
             EnsurePanel();
             Panel.SetInteractable(false);
-
-            if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-                GameCore.Instance.GameState.SetState(GameState.Loading);
-
-            StartCoroutine(LoadMainMenuRoutine());
+            if (core != null && core.GameState != null)
+                core.GameState.SetState(GameState.Loading);
+            SceneManager.LoadSceneAsync(mainMenuSceneName, LoadSceneMode.Single);
         }
 
         private void ConfirmQuitApplication()
@@ -162,22 +175,6 @@ namespace PrototipoMove.UI
             EnsurePanel();
             Panel.SetInteractable(false);
             GameCore.RequestQuit();
-        }
-
-        private IEnumerator LoadMainMenuRoutine()
-        {
-            AsyncOperation loadOperation = SceneManager.LoadSceneAsync(mainMenuSceneName, LoadSceneMode.Single);
-            if (loadOperation == null)
-            {
-                Debug.LogError($"[PauseMenuController] Falha ao iniciar carregamento da cena '{mainMenuSceneName}'.");
-                _isTransitioning = false;
-                if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-                    GameCore.Instance.GameState.SetState(GameState.Gameplay, force: true);
-                yield break;
-            }
-
-            while (!loadOperation.isDone)
-                yield return null;
         }
 
         private void ConfigureMainMenuNavigationWithoutQuit()

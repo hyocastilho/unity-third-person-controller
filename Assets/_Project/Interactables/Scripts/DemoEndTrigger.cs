@@ -1,8 +1,8 @@
-using System.Collections;
+using PrototipoMove.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace PrototipoMove.Core
+namespace PrototipoMove.Interactables
 {
     /// <summary>
     /// Gatilho de conclusão da mini-demo. Pausa o gameplay e exibe o ConfirmationModal persistente.
@@ -52,7 +52,7 @@ namespace PrototipoMove.Core
             {
                 if (GameCore.CanQuitApplication)
                 {
-                    core.UI.ShowConfirmation(
+                    core.UI.ShowConfirmationDialog(
                         modalTitle,
                         modalMessage,
                         quitButtonLabel,
@@ -65,7 +65,7 @@ namespace PrototipoMove.Core
                 }
                 else
                 {
-                    core.UI.ShowConfirmation(
+                    core.UI.ShowConfirmationDialog(
                         modalTitle,
                         modalMessage,
                         mainMenuButtonLabel,
@@ -108,6 +108,14 @@ namespace PrototipoMove.Core
             if (_isTransitioning)
                 return;
 
+            GameCore core = GameCore.Instance;
+            if (core != null && core.SceneTransition != null)
+            {
+                if (core.SceneTransition.TransitionToScene(sceneName, fallbackStateOnError: GameState.Gameplay))
+                    _isTransitioning = true;
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
             {
                 Debug.LogWarning($"[DemoEndTrigger] Cena '{sceneName}' não encontrada ou desabilitada nos Build Settings.");
@@ -115,27 +123,9 @@ namespace PrototipoMove.Core
             }
 
             _isTransitioning = true;
-
-            if (GameCore.Instance != null && GameCore.Instance.GameState != null)
-            {
-                GameCore.Instance.GameState.SetState(GameState.Loading);
-            }
-
-            StartCoroutine(LoadSceneRoutine(sceneName));
-        }
-
-        private IEnumerator LoadSceneRoutine(string sceneName)
-        {
-            AsyncOperation loadOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
-            if (loadOperation == null)
-            {
-                Debug.LogError($"[DemoEndTrigger] Falha ao iniciar carregamento da cena '{sceneName}'.");
-                _isTransitioning = false;
-                yield break;
-            }
-
-            while (!loadOperation.isDone)
-                yield return null;
+            if (core != null && core.GameState != null)
+                core.GameState.SetState(GameState.Loading);
+            SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
         }
     }
 }
