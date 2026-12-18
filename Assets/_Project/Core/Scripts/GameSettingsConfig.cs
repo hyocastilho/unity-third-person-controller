@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace PrototipoMove.Core
 {
-    [CreateAssetMenu(fileName = "DefaultGameSettings", menuName = "Game/Config/Game Settings Config")]
+    [CreateAssetMenu(fileName = "DefaultGameSettings", menuName = "PrototipoMove/Core/Game Settings Config")]
     public class GameSettingsConfig : ScriptableObject
     {
         [Header("Padrões de Áudio (0.0 a 1.0)")]

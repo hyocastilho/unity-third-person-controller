@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 4756917872876476405}
   - component: {fileID: 4771389408595081709}
   - component: {fileID: 9024199198235801846}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Enemy_Rock
   m_TagString: Untagged
   m_Icon: {fileID: 0}

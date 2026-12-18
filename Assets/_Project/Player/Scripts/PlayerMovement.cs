@@ -6,10 +6,13 @@ namespace PrototipoMove.Player
     [RequireComponent(typeof(CharacterController))]
     public class PlayerMovement : MonoBehaviour, ICameraFollowTarget
     {
+        [Header("Configuração de Dados")]
+        [SerializeField] private PlayerMovementConfig config;
+
         [Header("Referências")]
         [SerializeField] private Transform cameraTransform;
 
-        [Header("Configurações de Movimento")]
+        [Header("Fallback Local (usado apenas se Config estiver vazio)")]
         [SerializeField] private float moveSpeed = 5f;
         [SerializeField] private float sprintSpeed = 8.5f;
         [SerializeField] private float rotationSpeed = 12f;
@@ -41,6 +44,7 @@ namespace PrototipoMove.Player
         {
             controller = GetComponent<CharacterController>();
             vitals = GetComponent<PlayerVitals>();
+            ApplyConfigIfAssigned();
         }
 
         private void OnEnable()
@@ -51,6 +55,25 @@ namespace PrototipoMove.Player
         private void Start()
         {
             TrySubscribeInput();
+            if (cameraTransform == null && UnityEngine.Camera.main != null)
+                cameraTransform = UnityEngine.Camera.main.transform;
+        }
+
+        private void ApplyConfigIfAssigned()
+        {
+            if (config == null)
+                return;
+
+            moveSpeed = config.moveSpeed;
+            sprintSpeed = config.sprintSpeed;
+            rotationSpeed = config.rotationSpeed;
+            jumpHeight = config.jumpHeight;
+            gravity = config.gravity;
+            groundAcceleration = config.groundAcceleration;
+            groundDeceleration = config.groundDeceleration;
+            airAcceleration = config.airAcceleration;
+            coyoteTime = config.coyoteTime;
+            jumpBufferTime = config.jumpBufferTime;
         }
 
         private void OnDisable()

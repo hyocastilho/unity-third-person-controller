@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 3951687060115623996}
   - component: {fileID: 1608532681623202642}
   - component: {fileID: 1597127110847750828}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Enemy_Fire
   m_TagString: Untagged
   m_Icon: {fileID: 0}

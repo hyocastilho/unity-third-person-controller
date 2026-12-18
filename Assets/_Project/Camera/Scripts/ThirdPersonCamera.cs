@@ -5,6 +5,9 @@ namespace PrototipoMove.Camera
 {
     public class ThirdPersonCamera : MonoBehaviour
     {
+        [Header("Configuração de Dados")]
+        [SerializeField] private ThirdPersonCameraConfig config;
+
         [Header("Alvo e Posição")]
         [SerializeField] private Transform target;
         [SerializeField] private Vector3 tpcOffset = new Vector3(0f, 2.2f, -4.5f);
@@ -70,6 +73,11 @@ namespace PrototipoMove.Camera
         private Vector3 currentBobOffset;
         private float currentBobRoll;
 
+        private void Awake()
+        {
+            ApplyConfigIfAssigned();
+        }
+
         private void OnEnable()
         {
             TrySubscribeCore();
@@ -78,6 +86,7 @@ namespace PrototipoMove.Camera
         private void Start()
         {
             TrySubscribeCore();
+            ApplyConfigIfAssigned();
 
             currentOffset = tpcOffset;
             cam = GetComponent<UnityEngine.Camera>();
@@ -85,6 +94,11 @@ namespace PrototipoMove.Camera
             if (cam != null)
             {
                 baseFov = cam.fieldOfView;
+            }
+
+            if (target == null && ActivePlayerRegistry.Current != null)
+            {
+                target = ActivePlayerRegistry.Current.Transform;
             }
 
             if (target != null)
@@ -107,6 +121,40 @@ namespace PrototipoMove.Camera
         private void OnDisable()
         {
             UnsubscribeCore();
+        }
+
+        private void ApplyConfigIfAssigned()
+        {
+            if (config == null)
+                return;
+
+            tpcOffset = config.tpcOffset;
+            shoulderOffset = config.shoulderOffset;
+            transitionSpeed = config.transitionSpeed;
+            mouseSensitivity = config.mouseSensitivity;
+            gamepadSensitivity = config.gamepadSensitivity;
+            initialPitch = config.initialPitch;
+            minPitch = config.minPitch;
+            maxPitch = config.maxPitch;
+            cursorLockDelay = config.cursorLockDelay;
+            collisionLayers = config.collisionLayers;
+            cameraRadius = config.cameraRadius;
+            collisionBuffer = config.collisionBuffer;
+            collisionReturnSpeed = config.collisionReturnSpeed;
+            minDistance = config.minDistance;
+            tightSpaceLift = config.tightSpaceLift;
+            verticalSmoothTimeGrounded = config.verticalSmoothTimeGrounded;
+            verticalSmoothTimeAirborne = config.verticalSmoothTimeAirborne;
+            enableSprintBob = config.enableSprintBob;
+            sprintBobFrequency = config.sprintBobFrequency;
+            sprintBobHorizontal = config.sprintBobHorizontal;
+            sprintBobVertical = config.sprintBobVertical;
+            sprintRollAngle = config.sprintRollAngle;
+            shoulderBobMultiplier = config.shoulderBobMultiplier;
+            bobSmoothSpeed = config.bobSmoothSpeed;
+            enableSprintFov = config.enableSprintFov;
+            sprintFovBoost = config.sprintFovBoost;
+            fovTransitionSpeed = config.fovTransitionSpeed;
         }
 
         private void LateUpdate()

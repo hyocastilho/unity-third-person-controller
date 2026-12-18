@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b711578c9589dcf4c93f3d77ef9bb4d1, type: 3}
+  m_Name: DefaultThirdPersonCameraConfig
+  m_EditorClassIdentifier: PrototipoMove.Camera::PrototipoMove.Camera.ThirdPersonCameraConfig
+  tpcOffset: {x: 0, y: 2.2, z: -4.5}
+  shoulderOffset: {x: 0.7, y: 1.8, z: -2.2}
+  transitionSpeed: 6
+  mouseSensitivity: 0.15
+  gamepadSensitivity: 140
+  initialPitch: 10
+  minPitch: -30
+  maxPitch: 60
+  cursorLockDelay: 0.2
+  collisionLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  cameraRadius: 0.25
+  collisionBuffer: 0.08
+  collisionReturnSpeed: 8
+  minDistance: 0.75
+  tightSpaceLift: 0.6
+  verticalSmoothTimeGrounded: 0.14
+  verticalSmoothTimeAirborne: 0.05
+  enableSprintBob: 1
+  sprintBobFrequency: 14
+  sprintBobHorizontal: 0.09
+  sprintBobVertical: 0.045
+  sprintRollAngle: 1.2
+  shoulderBobMultiplier: 0.45
+  bobSmoothSpeed: 10
+  enableSprintFov: 1
+  sprintFovBoost: 7
+  fovTransitionSpeed: 8
