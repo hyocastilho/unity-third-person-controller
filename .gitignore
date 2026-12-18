@@ -27,8 +27,12 @@ mono_crash.*
 /[Aa]ssets/Plugins/Editor/JetBrains*
 /[Aa]ssets/_Recovery/
 /[Aa]ssets/_Recovery.meta
+/[Aa]ssets/**/*.blend
+/[Aa]ssets/**/*.blend.meta
 /[Aa]ssets/**/*.blend1
 /[Aa]ssets/**/*.blend1.meta
+/[Aa]ssets/**/*.glb
+/[Aa]ssets/**/*.glb.meta
 /[Aa]ssets/**/TDImportCache/
 /[Aa]ssets/**/TDImportCache.meta
 
