@@ -12,6 +12,12 @@ namespace PrototipoMove.Core
     {
         public static GameCore Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            Instance = null;
+        }
+
         public FrameRateManager FrameRate { get; private set; }
         public SettingsManager Settings { get; private set; }
         public InputManager Input { get; private set; }

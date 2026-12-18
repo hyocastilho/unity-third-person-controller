@@ -13,9 +13,6 @@ namespace PrototipoMove.UI.MainMenu
         [SerializeField] private Image fadeOverlay;
         [SerializeField] private UIPanel mainMenuPanel;
 
-        [Header("Modais")]
-        [SerializeField] private ConfirmationModal confirmationModal;
-
         [Header("Botões Principais")]
         [SerializeField] private Button playButton;
         [SerializeField] private Button optionsButton;
@@ -192,9 +189,10 @@ namespace PrototipoMove.UI.MainMenu
 
             UIManager.TryPlaySound(UISoundId.Confirm);
 
-            if (confirmationModal == null)
+            UIManager ui = GameCore.Instance != null ? GameCore.Instance.UI : null;
+            if (ui == null)
             {
-                Debug.LogWarning("[MainMenuController] ConfirmationModal não atribuído no Inspector. Encerrando diretamente.");
+                Debug.LogWarning("[MainMenuController] UIManager global indisponível. Encerrando diretamente.");
                 _isTransitioning = true;
                 StartCoroutine(QuitApplicationRoutine());
                 return;
@@ -203,7 +201,7 @@ namespace PrototipoMove.UI.MainMenu
             if (mainMenuPanel != null)
                 mainMenuPanel.SetInteractable(false);
 
-            confirmationModal.Show(
+            ConfirmationModal modal = ui.ShowConfirmation(
                 quitModalTitle,
                 quitModalMessage,
                 quitConfirmLabel,
@@ -212,6 +210,12 @@ namespace PrototipoMove.UI.MainMenu
                 HandleQuitCancelled,
                 focusCancelByDefault: true,
                 closeOnConfirm: false);
+
+            if (modal == null)
+            {
+                if (mainMenuPanel != null)
+                    mainMenuPanel.SetInteractable(true);
+            }
         }
 
         private void HandleQuitCancelled()

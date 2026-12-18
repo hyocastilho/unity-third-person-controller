@@ -1,10 +1,10 @@
 # Auditoria Arquitetural e Técnica Completa — `PrototipoMove` (Unity 6.3 URP)
 
-**Versão do Documento:** 2.0 — Revisão de Pré-Produção ("Rumo ao Modelo Ouro")  
-**Base Auditada:** Commit `279e91e` (Pós-`v6` — Core D+E Enxuto, HUD MVP, Mini-Demo Linear, Combate Inicial e Game Over)  
-**Engine / Pipeline:** Unity `6000.3.30f1` · Universal Render Pipeline (`17.3.0`) · Input System (`1.20.1`) · uGUI / TextMeshPro (`2.0.0`) · Unity Pipeline (`1.0.1`)  
+**Versão do Documento:** 2.1 — Consolidação Pós-`v10` (Cenário Stylized PBR, Áudio UI, Cavalo Árabe 1K e Blindagem "Modelo Ouro")  
+**Base Auditada:** Pós-`v10` (`161ee33` + Consolidação `v10.1` — Etapas A e B)  
+**Engine / Pipeline:** Unity `6000.3.30f1` · Universal Render Pipeline (`17.3.0`, Forward+ com *SRP Batcher* e *GPU Resident Drawer = InstancedDrawing*) · Input System (`1.20.1`) · uGUI / TextMeshPro (`2.0.0`) · Unity Pipeline (`1.0.1`)  
 **Console Ground Truth (Unity Editor ao vivo):** `compilationFailed: false` · `consoleErrors: 0` · `consoleWarnings: 0`  
-**Escopo Auditado:** 100% dos **31 scripts C#**, **3 cenas** (`00_Intro`, `01_MainMenu`, `PrototipoMove`), **9 Prefabs**, **5 ScriptableObjects**, `Packages/manifest.json`, `ProjectSettings`, `.gitignore` e `.gitattributes`.
+**Escopo Auditado:** 100% dos **34 scripts C#**, **3 cenas** (`00_Intro`, `01_MainMenu`, `PrototipoMove`), **Prefabs de Core/UI/Inimigos/Ambiente Stylized PBR/Montaria**, **ScriptableObjects**, `Packages/manifest.json`, `ProjectSettings`, `.gitignore` e `.gitattributes`.
 
 > [!IMPORTANT]
 > **Objetivo deste Documento:** Servir como referência técnica viva do `PrototipoMove`, separando com precisão:
@@ -360,3 +360,26 @@ Para aplicar todas as correções e melhorias com risco zero e histórico Git li
 | **1º** | **Blindagem Funcional e Core** *(Alto Impacto / Rápido)* | • Resolver **[Alto #1]**: remover `ConfirmationModal` duplicado de `01_MainMenu.unity` e unificar `MainMenuController` no `UIManager.ShowConfirmation`.<br>• Resolver **[Alto #2]**: conectar `ThirdPersonCamera` ao `SettingsManager` (`cameraSensitivity` + `invertYAxis`).<br>• Resolver **[Médio #4]** e **[Médio #5]**: limpar vínculo *Project-wide Actions* conflitante, adicionar reset `SubsystemRegistration` em `GameCore`, `SettingsManager` e `FrameRateManager`, escrita atômica em `SettingsManager` (**[Baixo #10]**) e higiene rápida de UI/cena (`PauseMenu` Layer `UI`, `RaycastTarget` nos cards, `GraphicRaycaster` ociosos e remoção de `--- GAMEPLAY ---` — **[Baixo #9 e #11]**). |
 | **2º** | **Modularização Real, `.asmdef` e Transição Global** | • Resolver **[Médio #3]**: mover `MenuButtonAnimator` para `UI/Shared`, mover `DemoEndTrigger` para `Interactables`, desacoplar `GameCore` de `PrototipoMove.UI` e abstrair alvo de `ThirdPersonCamera` / `Enemies` por interfaces em `PrototipoMove.Core`.<br>• Criar Assembly Definitions (`.asmdef`) por módulo (`Core`, `Player`, `Camera`, `Enemies`, `UI`, `Interactables`).<br>• Resolver **[Médio #7]**: centralizar `SceneTransitionService` leve no `_Core`, eliminando as 5 rotinas repetidas de troca de cena. |
 | **3º** | **Data-Driven 100%, Física e Limpeza Final de Template** | • Resolver **[Médio #6]**: criar `PlayerMovementConfig` e `ThirdPersonCameraConfig` (`ScriptableObjects`) e extrair `Player.prefab` + `GameplayCamera.prefab`.<br>• Resolver **[Baixo #8]** e **[Baixo #11]**: configurar Layers (`Player`, `Enemy`, `Trigger`) + enxugar `LayerCollisionMatrix`, trocar `MeshCollider` do `Floor` por `BoxCollider`, remover pacotes UPM sem uso (`visualscripting`, `collab-proxy`, `multiplayer.center`) e sincronizar `backlog_decisoes_arquiteturais.md`. |
+
+---
+
+# BLOCO 5 — ATUALIZAÇÃO PÓS-`v10` (`v7` → `v10.1`: ARTE 3D STYLIZED PBR, ÁUDIO UI, CAVALO E BLINDAGEM)
+
+### Evoluções Entregues entre `v7` e `v10`
+- **`v7` (`4010a52`):** Piso `Floor_Grass` otimizado + Muralhas e Barreiras em ruínas Stylized PBR (`Walls`, `Barriers`), `Static` + `GPU Resident Drawer`.
+- **`v8` (`25fc084`):** Pacote de 5 SFX cristalinos de UI (`48kHz`, fade-out S-curve) + `UIAudioPlayer` e `UIAudioConfig` persistentes em `_Core/UIRoot`.
+- **`v9` (`9858992`):** Reta final medieval completa em Stylized PBR (`PF_Medieval_Stairs`, `PF_Medieval_Bridge`, `PF_Castle_Bastion`, `PF_Castle_Gate_Arch`) substituindo o circuito graybox final.
+- **`v10` (`161ee33`):** Estação de amarração modular (`PF_Hitching_Post`, `PF_Tether_Rope` com rig de 9 ossos + `TetherRopeController` zero-GC e `PF_Horse_Arabian` 1K com URP `MetallicSmoothness` RGBA, `M_Horse_Hair` Opaque+AlphaClip, `4 Bones`, `CullUpdateTransforms` e `Horse_Idle`).
+
+### Consolidação Aplicada na `v10.1` (Etapas A e B)
+- **Resolvidos:**
+  - Escala `1.3447x` do cavalo consolidada no `ModelImporter` de `SM_Horse_Arabian.fbx` mantendo `Transform` raiz `(1, 1, 1)` (pronto para futura montaria), `CapsuleCollider` horizontal ajustado (`r = 0.56, h = 2.89`), cascos em `Y = 0.000`, `PF_Tether_Rope` em `(1, 1, 1)` alinhado com curva REST sob medida e `localBounds` seguro, e `PF_Hitching_Post` promovido para `Layer 6 (Environment)`.
+  - **[ALTO #1] Resolvido:** Removida instância duplicada de `ConfirmationModal` em `01_MainMenu.unity`; `MainMenuController` unificado na `UIStack` global (`GameCore.Instance.UI.ShowConfirmation`).
+  - **[ALTO #2] Resolvido:** `ThirdPersonCamera` conectada ao `SettingsManager` (`cameraSensitivity` + `invertYAxis`).
+  - **[ALTO — Áudio `v8`] Resolvido:** `UIAudioPlayer` conectado ao `SettingsManager.CurrentSettings.sfxVolume`.
+  - **[MÉDIO #5] & [BAIXO #10] Resolvidos:** Adicionado `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` em `GameCore`, `SettingsManager` e `FrameRateManager` (além de `OnDestroy` em `FrameRateManager`) e escrita atômica via arquivo temporário em `SettingsManager.SaveSettings()`.
+  - **[BAIXO #9 / #11 / VRAM] Resolvidos:** Compressão single-channel `R8/BC4` nos mapas `AO`, `Start_Pad` marcado `Static` + `enableInstancing` em `M_Demo_Accent`, remoção do separador vazio `--- GAMEPLAY ---`, `PauseMenu` na `Layer 5 (UI)` e `RaycastTarget = false` nos cards de `PauseMenu`/`ConfirmationModal`/`GameOverScreen`.
+- **Próximos passos reservados para antes das fases definitivas (Pacotes 2 e 3):**
+  - Extração de `Player.prefab`, `GameplayCamera.prefab`, `PlayerMovementConfig` e `ThirdPersonCameraConfig` (**Médio #6**).
+  - Desacoplamento via interfaces + Assembly Definitions (`.asmdef`) (**Médio #3**) e `SceneTransitionService` global (**Médio #7**).
+  - Refino de `LayerCollisionMatrix` + remoção de pacotes UPM de template (**Baixo #8 / #11**) e desvinculação do *Project-wide Actions* (**Médio #4**).

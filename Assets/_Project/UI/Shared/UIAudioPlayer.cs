@@ -54,8 +54,20 @@ namespace PrototipoMove.UI
             if (audioSource == null || !audioSource.enabled)
                 return;
 
+            float sfxMultiplier = 1f;
+            if (GameCore.Instance != null &&
+                GameCore.Instance.Settings != null &&
+                GameCore.Instance.Settings.CurrentSettings != null)
+            {
+                sfxMultiplier = Mathf.Clamp01(GameCore.Instance.Settings.CurrentSettings.sfxVolume);
+            }
+
+            float finalVolume = Mathf.Clamp01(volume * sfxMultiplier);
+            if (finalVolume <= 0.0001f)
+                return;
+
             _lastPlayedUnscaledTime[index] = now;
-            audioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+            audioSource.PlayOneShot(clip, finalVolume);
         }
 
         private void ResetCooldownTimers()

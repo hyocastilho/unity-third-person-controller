@@ -192,12 +192,24 @@ namespace PrototipoMove.Camera
             }
 
             Vector2 lookDelta = inputManager.LookInput;
-            float sensitivity = inputManager.IsCurrentLookGamepad
+            float settingsMultiplier = 1f;
+            bool invertY = false;
+
+            if (GameCore.Instance != null &&
+                GameCore.Instance.Settings != null &&
+                GameCore.Instance.Settings.CurrentSettings != null)
+            {
+                settingsMultiplier = Mathf.Max(0.05f, GameCore.Instance.Settings.CurrentSettings.cameraSensitivity);
+                invertY = GameCore.Instance.Settings.CurrentSettings.invertYAxis;
+            }
+
+            float sensitivity = (inputManager.IsCurrentLookGamepad
                 ? gamepadSensitivity * Time.unscaledDeltaTime
-                : mouseSensitivity;
+                : mouseSensitivity) * settingsMultiplier;
 
             yaw += lookDelta.x * sensitivity;
-            pitch -= lookDelta.y * sensitivity;
+            float pitchDelta = lookDelta.y * sensitivity;
+            pitch += invertY ? pitchDelta : -pitchDelta;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
         }
 

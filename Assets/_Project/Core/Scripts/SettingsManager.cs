@@ -9,6 +9,12 @@ namespace PrototipoMove.Core
     {
         public static SettingsManager Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            Instance = null;
+        }
+
         [Header("Configuração Editável (Fábrica)")]
         [SerializeField] private GameSettingsConfig defaultConfig;
 
@@ -121,7 +127,17 @@ namespace PrototipoMove.Core
             try
             {
                 string json = JsonUtility.ToJson(CurrentSettings, true);
-                File.WriteAllText(_saveFilePath, json);
+                string tempPath = _saveFilePath + ".tmp";
+                File.WriteAllText(tempPath, json);
+
+                if (File.Exists(_saveFilePath))
+                {
+                    File.Replace(tempPath, _saveFilePath, null);
+                }
+                else
+                {
+                    File.Move(tempPath, _saveFilePath);
+                }
             }
             catch (Exception ex)
             {

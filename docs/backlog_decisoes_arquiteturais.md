@@ -100,7 +100,19 @@ Instalar e integrar `com.unity.addressables` quando o projeto introduzir telas c
    * Barra-fantasma de dano (*delayed damage trail*) com interpolação secundária.
    * Flash curto de impacto ao sofrer dano ou quebra de escudo (`CurrentArmor == 0`).
    * Indicador sutil de vida crítica (`HP <= 25%`) sem uso de `Animator` contínuo.
-2. **Fluxo de Morte / Respawn (`PlayerVitals.OnDied`):**
-   * Conectar `OnDied` ao `GameStateManager` (novo estado `GameOver` ou fluxo de respawn/checkpoint).
+2. **Fluxo de Morte / Respawn (`PlayerVitals.OnDied`):** *(Implementado na v6 via `GameState.GameOver` + `GameOverScreenController` persistente no `UIRoot`.)*
 3. **Extração do `Player` para Prefab (`Assets/_Project/Player/Prefabs/Player.prefab`):**
-   * Atualmente o `Player` reside diretamente na cena sandbox `PrototipoMove.unity` com arte temporária (`Hero_Ice`). Antes de criar a primeira fase linear oficial, consolidar `Player` como prefab único para reutilização limpa entre múltiplas cenas.
+   * Atualmente o `Player` reside diretamente na cena sandbox `PrototipoMove.unity` com arte temporária (`Hero_Ice`). Antes de criar a primeira fase linear oficial ou ativar a troca de controle para montaria, consolidar `Player` + `PlayerMovementConfig` / `ThirdPersonCameraConfig` como prefabs e `ScriptableObjects`.
+
+---
+
+## Item de Backlog #5 — Sela Modular como Item de Inventário e Sistema de Montaria (`PF_Horse_Arabian`) *(Planejado)*
+
+### Contexto Técnico Atual (`v10.1`)
+* O asset [PF_Horse_Arabian.prefab](file:///c:/Users/User/Documents/Unity/PrototipoMove/Assets/_Project/Mounts/Horse/Prefabs/PF_Horse_Arabian.prefab) já foi estruturado no padrão profissional com **6 sub-malhas `SkinnedMeshRenderer` independentes** no mesmo esqueleto (`Horse_Body`, `Horse_Hair`, `Horse_Saddle`, `Horse_Bridle`, `Horse_Horseshoes`, `Horse_Cornea`), **`Transform` raiz em `(1, 1, 1)`** (escala `1.3447x` embutida no `ModelImporter` para evitar distorção ao acoplar o jogador), texturas 1K/512 com `MetallicSmoothness` RGBA, `4 Bones`, `CullUpdateTransforms` e `TetherRopeController` desacoplado (`SetHeadAnchor(null)` pronto para soltar a corda do poste ao montar).
+* Todas as 28 animações originais (`Walk`, `Gallop`, `Jump`, `Eat`, `1–3 Idle`, etc.) estão preservadas nos masters fora de `Assets/` (`C:\Users\User\Documents\Models\Environment\Horse\`), mantendo na Unity apenas `Horse_Idle` até o início da sprint de montaria.
+
+### Diretriz Arquitetural para Implementação Futura
+1. **Sela como Item Equipável (Custo Quase Zero):** ativar/desativar `Horse_Saddle` (e futuramente trocar materiais/modelos via `ScriptableObject` de equipamento) diretamente sobre o esqueleto já instanciado — zero alocação de GC e economia de ~7.121 tris quando o cavalo estiver sem sela.
+2. **Troca de Controle A Pé ↔ Montado:** desacoplar o alvo da `ThirdPersonCamera` via interface em `PrototipoMove.Core` e criar um `MountSeatAnchor` filho do osso do dorso do cavalo (mantendo raiz do cavalo em `(1, 1, 1)`).
+3. **Interação com o Poste (`PF_Hitching_Post`):** acionar `TetherRopeController.SetHeadAnchor(...)` ao amarrar/soltar o cavalo no poste.
