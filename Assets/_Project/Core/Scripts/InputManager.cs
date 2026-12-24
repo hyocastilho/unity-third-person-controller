@@ -32,6 +32,7 @@ namespace PrototipoMove.Core
         public event Action OnJumpPerformed;
         public event Action OnAttackPerformed;
         public event Action OnDrawWeaponPerformed;
+        public event Action OnInteractPerformed;
         public event Action OnToggleCameraPerformed;
         public event Action OnPausePerformed;
         public event Action OnUICancelPerformed;
@@ -45,6 +46,7 @@ namespace PrototipoMove.Core
         private InputAction _jumpAction;
         private InputAction _attackAction;
         private InputAction _drawWeaponAction;
+        private InputAction _interactAction;
         private InputAction _toggleCameraAction;
         private InputAction _playerPauseAction;
         private InputAction _uiCancelAction;
@@ -79,6 +81,7 @@ namespace PrototipoMove.Core
                 _jumpAction = _playerMap.FindAction("Jump", throwIfNotFound: false);
                 _attackAction = _playerMap.FindAction("Attack", throwIfNotFound: false);
                 _drawWeaponAction = _playerMap.FindAction("DrawWeapon", throwIfNotFound: false);
+                _interactAction = _playerMap.FindAction("Interact", throwIfNotFound: false);
                 _toggleCameraAction = _playerMap.FindAction("ToggleCamera", throwIfNotFound: false);
                 _playerPauseAction = _playerMap.FindAction("Pause", throwIfNotFound: false);
             }
@@ -141,6 +144,9 @@ namespace PrototipoMove.Core
             if (_drawWeaponAction != null)
                 _drawWeaponAction.performed += HandleDrawWeaponPerformed;
 
+            if (_interactAction != null)
+                _interactAction.performed += HandleInteractPerformed;
+
             if (_toggleCameraAction != null)
                 _toggleCameraAction.performed += HandleToggleCameraPerformed;
 
@@ -164,6 +170,9 @@ namespace PrototipoMove.Core
 
             if (_drawWeaponAction != null)
                 _drawWeaponAction.performed -= HandleDrawWeaponPerformed;
+
+            if (_interactAction != null)
+                _interactAction.performed -= HandleInteractPerformed;
 
             if (_toggleCameraAction != null)
                 _toggleCameraAction.performed -= HandleToggleCameraPerformed;
@@ -191,6 +200,11 @@ namespace PrototipoMove.Core
         private void HandleDrawWeaponPerformed(InputAction.CallbackContext context)
         {
             OnDrawWeaponPerformed?.Invoke();
+        }
+
+        private void HandleInteractPerformed(InputAction.CallbackContext context)
+        {
+            OnInteractPerformed?.Invoke();
         }
 
         private void HandleToggleCameraPerformed(InputAction.CallbackContext context)

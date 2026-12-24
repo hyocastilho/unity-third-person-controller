@@ -43,13 +43,15 @@ namespace PrototipoMove.Player
 
             _machine = new StateMachine();
             var combatSensor = new PlayerCombatSensor(transform, combatConfig);
-            _context = new PlayerStateContext(_machine, movement, animator, weaponHandler, vitals, combatConfig, rigController, combatSensor);
+            var interactionSensor = new PlayerInteractionSensor(transform);
+            _context = new PlayerStateContext(_machine, movement, animator, weaponHandler, vitals, combatConfig, rigController, combatSensor, interactionSensor);
 
             _context.GroundedState = new PlayerGroundedState(_context);
             _context.JumpState = new PlayerJumpState(_context);
             _context.FallState = new PlayerFallState(_context);
             _context.DrawSheatheState = new PlayerDrawSheatheState(_context);
             _context.AttackState = new PlayerAttackState(_context);
+            _context.InteractState = new PlayerInteractState(_context);
             _context.DeadState = new PlayerDeadState(_context);
 
             movement.SetDrivenByStateMachine(true);
@@ -101,6 +103,8 @@ namespace PrototipoMove.Player
             }
 
             _context.CombatSensor?.Tick(Time.deltaTime);
+            bool publishPrompt = _machine.CurrentState == _context.GroundedState;
+            _context.InteractionSensor?.Tick(Time.deltaTime, publishPrompt);
             _context.TickBuffers(Time.deltaTime);
             _machine.Tick(Time.deltaTime);
         }
@@ -149,6 +153,7 @@ namespace PrototipoMove.Player
             _inputManager.OnJumpPerformed += HandleJumpInput;
             _inputManager.OnDrawWeaponPerformed += HandleDrawWeaponInput;
             _inputManager.OnAttackPerformed += HandleAttackInput;
+            _inputManager.OnInteractPerformed += HandleInteractInput;
             _isInputSubscribed = true;
         }
 
@@ -162,6 +167,7 @@ namespace PrototipoMove.Player
                 _inputManager.OnJumpPerformed -= HandleJumpInput;
                 _inputManager.OnDrawWeaponPerformed -= HandleDrawWeaponInput;
                 _inputManager.OnAttackPerformed -= HandleAttackInput;
+                _inputManager.OnInteractPerformed -= HandleInteractInput;
             }
             _isInputSubscribed = false;
         }
@@ -211,6 +217,13 @@ namespace PrototipoMove.Player
             if (_gameStateManager != null && _gameStateManager.CurrentState != GameState.Gameplay)
                 return;
             _context.RequestAttack();
+        }
+
+        private void HandleInteractInput()
+        {
+            if (_gameStateManager != null && _gameStateManager.CurrentState != GameState.Gameplay)
+                return;
+            _context.RequestInteract();
         }
     }
 }

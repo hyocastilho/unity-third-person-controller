@@ -32,7 +32,7 @@ namespace PrototipoMove.Player
 
             if (_hitboxSensor != null)
             {
-                if (active) _hitboxSensor.BeginSwing();
+                if (active) _hitboxSensor.BeginSwing(transform);
                 else _hitboxSensor.EndSwing();
             }
         }

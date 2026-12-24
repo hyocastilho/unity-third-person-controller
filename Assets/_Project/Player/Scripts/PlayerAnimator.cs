@@ -19,6 +19,9 @@ namespace PrototipoMove.Player
         public static readonly int IdleStateHash = Animator.StringToHash("Idle");
         public static readonly int JumpStateHash = Animator.StringToHash("Jump");
         public static readonly int DeathStateHash = Animator.StringToHash("Death");
+        public static readonly int CollectObjectStateHash = Animator.StringToHash("Collect_Object");
+        public static readonly int CollectObjectLoopStateHash = Animator.StringToHash("Collect_Object_Loop");
+        public static readonly int CollectObjectExitStateHash = Animator.StringToHash("Collect_Object_Exit");
         public static readonly int EmptyStateHash = Animator.StringToHash("Empty");
         public static readonly int DrawSwordStateHash = Animator.StringToHash("DrawSword");
         public static readonly int SheatheSwordStateHash = Animator.StringToHash("SheatheSword");
@@ -76,6 +79,34 @@ namespace PrototipoMove.Player
                 animator.applyRootMotion = enabled;
         }
 
+        public float GetBaseClipLength(int stateHash)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null)
+                return 0f;
+
+            AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] != null && clips[i].name == "Collect_Object")
+                    return clips[i].length;
+            }
+            return 0f;
+        }
+
+        public bool TryGetBaseStateNormalizedTime(int expectedStateHash, out float normalizedTime)
+        {
+            normalizedTime = 0f;
+            if (animator == null || animator.IsInTransition(BaseLayerIndex))
+                return false;
+
+            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(BaseLayerIndex);
+            if (info.shortNameHash != expectedStateHash)
+                return false;
+
+            normalizedTime = info.normalizedTime;
+            return true;
+        }
+
         public void PlayLocomotion(bool isArmed)
         {
             if (animator == null) return;
@@ -91,9 +122,15 @@ namespace PrototipoMove.Player
             if (animator.HasState(BaseLayerIndex, stateHash))
             {
                 if (normalizedTimeOffset > 0f)
-                    animator.CrossFade(stateHash, fadeDuration, BaseLayerIndex, normalizedTimeOffset);
+                {
+                    float currentLen = animator.GetCurrentAnimatorStateInfo(BaseLayerIndex).length;
+                    float normalizedFade = currentLen > 0.05f ? Mathf.Clamp01(fadeDuration / currentLen) : fadeDuration;
+                    animator.CrossFade(stateHash, normalizedFade, BaseLayerIndex, normalizedTimeOffset);
+                }
                 else
+                {
                     animator.CrossFadeInFixedTime(stateHash, fadeDuration, BaseLayerIndex);
+                }
             }
         }
 

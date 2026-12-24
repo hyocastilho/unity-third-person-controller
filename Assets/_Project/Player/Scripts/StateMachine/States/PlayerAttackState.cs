@@ -154,11 +154,11 @@ namespace PrototipoMove.Player
 
             if (!_hitWindowOpened && _elapsed >= _hitStart && _elapsed < _hitEnd)
             {
-                OpenHitWindow();
+                OpenHitWindowInternal();
             }
             else if (_hitWindowActive && !_hitWindowClosed && _elapsed >= _hitEnd)
             {
-                CloseHitWindow();
+                CloseHitWindowInternal();
             }
 
             if (_elapsed >= _duration)
@@ -179,7 +179,7 @@ namespace PrototipoMove.Player
 
         public override void Exit()
         {
-            CloseHitWindow();
+            CloseHitWindowInternal();
             if (_isQuickDraw && !_weaponEquippedThisSwing)
                 EquipForQuickDraw();
 
@@ -197,13 +197,27 @@ namespace PrototipoMove.Player
 
         public void OpenHitWindow()
         {
+            // Animation Events só adiantam a abertura dentro da janela válida; nunca reabrem após o fim do golpe
+            if (!_hitWindowActive && !_hitWindowClosed && _elapsed < _hitEnd)
+                OpenHitWindowInternal();
+        }
+
+        public void CloseHitWindow()
+        {
+            // Ignora eventos legados do FBX que tentem encerrar o hitbox prematuramente antes de _hitEnd no combo
+            if (_isQuickDraw && _elapsed >= _hitStart)
+                CloseHitWindowInternal();
+        }
+
+        private void OpenHitWindowInternal()
+        {
             if (_hitWindowActive || _hitWindowClosed) return;
             _hitWindowActive = true;
             _hitWindowOpened = true;
             Ctx.WeaponHandler.SetHitboxActive(true);
         }
 
-        public void CloseHitWindow()
+        private void CloseHitWindowInternal()
         {
             if (!_hitWindowActive) return;
             _hitWindowActive = false;
@@ -213,7 +227,7 @@ namespace PrototipoMove.Player
 
         private void StartQuickDrawSlash()
         {
-            CloseHitWindow();
+            CloseHitWindowInternal();
             _isQuickDraw = true;
             _comboIndex = -1;
             _weaponEquippedThisSwing = Ctx.Stance == WeaponStance.Armed;
@@ -247,7 +261,7 @@ namespace PrototipoMove.Player
                 return;
             }
 
-            CloseHitWindow();
+            CloseHitWindowInternal();
             _isQuickDraw = false;
             _weaponEquippedThisSwing = true;
             _comboIndex = index;

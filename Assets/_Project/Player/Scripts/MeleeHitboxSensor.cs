@@ -5,9 +5,9 @@ using UnityEngine;
 namespace PrototipoMove.Player
 {
     /// <summary>
-    /// Sensor de colisão de espada com varredura temporal (Swept Hit Detection) zero-GC.
+    /// Sensor de colisão de espada com varredura em LateUpdate (pós-Animator) + fallback de arco frontal zero-GC.
     /// Interpola múltiplos pontos ao longo da lâmina (BladeBase -> BladeTip) entre o frame anterior
-    /// e o atual via SphereCastNonAlloc, garantindo no máximo 1 acerto por IDamageable por golpe
+    /// e o atual via SphereCastNonAlloc/OverlapCapsuleNonAlloc, garantindo no máximo 1 acerto por IDamageable por golpe
     /// e respeitando obstrução por paredes (Layer 6: Environment).
     /// </summary>
     [DisallowMultipleComponent]
@@ -21,38 +21,52 @@ namespace PrototipoMove.Player
         [SerializeField] private Transform bladeTip;
 
         [Header("Configuração de Detecção")]
-        [SerializeField, Min(0.01f)] private float sweepRadius = 0.08f;
+        [SerializeField, Min(0.01f)] private float sweepRadius = 0.18f;
         [SerializeField] private LayerMask targetLayers = 1 << 8; // Layer 8: Enemy
         [SerializeField] private LayerMask obstructionLayers = 1 << 6; // Layer 6: Environment
         [SerializeField, Min(1)] private int baseDamage = 25;
+
+        [Header("Arco Frontal Complementar (AA Reliability)")]
+        [SerializeField, Min(0.5f)] private float meleeArcReach = 2.25f;
+        [SerializeField, Range(15f, 120f)] private float meleeArcHalfAngle = 65f;
+        [SerializeField, Min(0.2f)] private float maxVerticalHitDiff = 1.45f;
+        [SerializeField, Min(0.1f)] private float losHeightOffset = 1.05f;
+        [SerializeField, Min(0f)] private float obstructionRadius = 0.12f;
 
         private readonly RaycastHit[] _hitBuffer = new RaycastHit[MaxHitsBuffer];
         private readonly Collider[] _overlapBuffer = new Collider[MaxHitsBuffer];
         private readonly HashSet<IDamageable> _hitTargetsThisSwing = new HashSet<IDamageable>(8);
         private readonly Vector3[] _prevSamplePoints = new Vector3[BladeSubSamples];
 
+        private Transform _attackerRoot;
         private bool _isSwinging;
         private bool _hasPreviousFrame;
 
-        public void BeginSwing()
+        public void BeginSwing(Transform attackerRoot = null)
         {
+            _attackerRoot = attackerRoot != null ? attackerRoot : transform.root;
             _hitTargetsThisSwing.Clear();
             _isSwinging = true;
             _hasPreviousFrame = false;
             EnsureBladeMarkers();
-            if (bladeBase == null || bladeTip == null)
-                return;
 
-            SampleBladePoints(_prevSamplePoints);
-            _hasPreviousFrame = true;
-            EvaluateOverlapAtCurrentBlade();
+            if (bladeBase != null && bladeTip != null)
+            {
+                SampleBladePoints(_prevSamplePoints);
+                _hasPreviousFrame = true;
+                EvaluateOverlapAtCurrentBlade();
+            }
+
+            EvaluateFrontalArcFallback();
         }
 
         public void EndSwing()
         {
-            if (_isSwinging && _hasPreviousFrame && bladeBase != null && bladeTip != null)
+            if (_isSwinging)
             {
-                SweepBlade();
+                if (_hasPreviousFrame && bladeBase != null && bladeTip != null)
+                    SweepBlade();
+                EvaluateFrontalArcFallback();
             }
 
             _isSwinging = false;
@@ -60,20 +74,27 @@ namespace PrototipoMove.Player
             _hitTargetsThisSwing.Clear();
         }
 
-        private void FixedUpdate()
+        private void LateUpdate()
         {
-            if (!_isSwinging || bladeBase == null || bladeTip == null)
+            if (!_isSwinging)
                 return;
 
-            if (!_hasPreviousFrame)
+            if (bladeBase != null && bladeTip != null)
             {
-                SampleBladePoints(_prevSamplePoints);
-                _hasPreviousFrame = true;
-                EvaluateOverlapAtCurrentBlade();
-                return;
+                if (!_hasPreviousFrame)
+                {
+                    SampleBladePoints(_prevSamplePoints);
+                    _hasPreviousFrame = true;
+                    EvaluateOverlapAtCurrentBlade();
+                }
+                else
+                {
+                    EvaluateOverlapAtCurrentBlade();
+                    SweepBlade();
+                }
             }
 
-            SweepBlade();
+            EvaluateFrontalArcFallback();
         }
 
         private void SweepBlade()
@@ -106,8 +127,7 @@ namespace PrototipoMove.Player
                         Collider col = hit.collider;
                         if (col == null) continue;
 
-                        // Quando há sobreposição inicial (distance == 0), PhysX retorna hit.point == Vector3.zero.
-                        Vector3 hitPoint = hit.distance > 0.0001f ? hit.point : col.ClosestPoint(currentPt);
+                        Vector3 hitPoint = hit.distance > 0.0001f ? hit.point : col.bounds.ClosestPoint(currentPt);
                         TryRegisterHit(col, basePos, hitPoint);
                     }
                 }
@@ -124,7 +144,7 @@ namespace PrototipoMove.Player
                     {
                         Collider col = _overlapBuffer[h];
                         if (col == null) continue;
-                        TryRegisterHit(col, basePos, col.ClosestPoint(currentPt));
+                        TryRegisterHit(col, basePos, col.bounds.ClosestPoint(currentPt));
                     }
                 }
 
@@ -149,7 +169,50 @@ namespace PrototipoMove.Player
             {
                 Collider col = _overlapBuffer[h];
                 if (col == null) continue;
-                TryRegisterHit(col, basePos, col.ClosestPoint(tipPos));
+                TryRegisterHit(col, basePos, col.bounds.ClosestPoint(tipPos));
+            }
+        }
+
+        private void EvaluateFrontalArcFallback()
+        {
+            if (_attackerRoot == null)
+                return;
+
+            Vector3 origin = _attackerRoot.position;
+            int count = Physics.OverlapSphereNonAlloc(
+                origin,
+                meleeArcReach,
+                _overlapBuffer,
+                targetLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = _overlapBuffer[i];
+                if (col == null)
+                    continue;
+
+                IDamageable damageable = col.GetComponentInParent<IDamageable>();
+                if (damageable == null || damageable.IsDead || _hitTargetsThisSwing.Contains(damageable))
+                    continue;
+
+                Transform targetTransform = (damageable as Component)?.transform ?? col.transform;
+                if (targetTransform == _attackerRoot || targetTransform.IsChildOf(_attackerRoot))
+                    continue;
+
+                if (CombatValidationUtility.CanConnectMeleeHit(
+                        _attackerRoot,
+                        targetTransform.position,
+                        meleeArcReach,
+                        maxVerticalHitDiff,
+                        meleeArcHalfAngle,
+                        losHeightOffset,
+                        obstructionRadius,
+                        obstructionLayers))
+                {
+                    _hitTargetsThisSwing.Add(damageable);
+                    damageable.ApplyDamage(baseDamage);
+                }
             }
         }
 
@@ -159,8 +222,16 @@ namespace PrototipoMove.Player
             if (damageable == null || damageable.IsDead || _hitTargetsThisSwing.Contains(damageable))
                 return;
 
+            if (_attackerRoot != null)
+            {
+                Transform targetTransform = (damageable as Component)?.transform ?? col.transform;
+                if (targetTransform == _attackerRoot || targetTransform.IsChildOf(_attackerRoot))
+                    return;
+            }
+
             // Impede atravessar paredes (Layer 6: Environment)
-            if (Physics.Linecast(basePos, hitPoint, obstructionLayers, QueryTriggerInteraction.Ignore))
+            Vector3 losOrigin = _attackerRoot != null ? _attackerRoot.position + Vector3.up * losHeightOffset : basePos;
+            if (Physics.Linecast(losOrigin, hitPoint, obstructionLayers, QueryTriggerInteraction.Ignore))
                 return;
 
             _hitTargetsThisSwing.Add(damageable);

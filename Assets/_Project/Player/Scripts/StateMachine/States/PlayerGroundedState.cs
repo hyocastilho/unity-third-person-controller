@@ -42,6 +42,17 @@ namespace PrototipoMove.Player
                 return;
             }
 
+            if (Ctx.ConsumeInteractRequest())
+            {
+                Ctx.InteractionSensor?.RefreshNow();
+                if (Ctx.InteractionSensor != null && Ctx.InteractionSensor.CurrentTarget != null && Ctx.InteractionSensor.CurrentTarget.CanInteract)
+                {
+                    Ctx.ActiveInteractable = Ctx.InteractionSensor.CurrentTarget;
+                    Ctx.Machine.ChangeState(Ctx.InteractState);
+                    return;
+                }
+            }
+
             if (Ctx.ConsumeDrawRequest())
             {
                 Ctx.Machine.ChangeState(Ctx.DrawSheatheState);

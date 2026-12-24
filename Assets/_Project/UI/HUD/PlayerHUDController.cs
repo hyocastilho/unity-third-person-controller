@@ -14,6 +14,7 @@ namespace PrototipoMove.UI
         [SerializeField] private Canvas hudCanvas;
         [SerializeField] private StatBarView healthBar;
         [SerializeField] private StatBarView armorBar;
+        [SerializeField] private InteractionPromptView interactionPrompt;
 
         private GameStateManager _gameState;
         private IPlayerVitalsProvider _boundPlayer;
@@ -40,6 +41,8 @@ namespace PrototipoMove.UI
 
             if (hudCanvas == null)
                 hudCanvas = GetComponent<Canvas>();
+
+            EnsureInteractionPrompt();
 
             ActivePlayerRegistry.OnChanged += HandleActivePlayerChanged;
 
@@ -133,6 +136,22 @@ namespace PrototipoMove.UI
 
             if (armorBar != null)
                 armorBar.SetValue(_boundPlayer.CurrentArmor, _boundPlayer.MaxArmor, immediate: true);
+        }
+
+        private void EnsureInteractionPrompt()
+        {
+            if (interactionPrompt != null)
+                return;
+
+            interactionPrompt = GetComponentInChildren<InteractionPromptView>(true);
+            if (interactionPrompt != null)
+                return;
+
+            Transform parent = hudCanvas != null ? hudCanvas.transform : transform;
+            var promptGo = new GameObject("InteractionPrompt", typeof(RectTransform), typeof(InteractionPromptView));
+            promptGo.layer = gameObject.layer;
+            promptGo.transform.SetParent(parent, false);
+            interactionPrompt = promptGo.GetComponent<InteractionPromptView>();
         }
 
         private void RefreshVisibility()

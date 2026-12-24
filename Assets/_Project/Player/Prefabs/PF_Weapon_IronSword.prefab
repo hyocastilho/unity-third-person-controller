@@ -151,7 +151,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PrototipoMove.Player::PrototipoMove.Player.MeleeHitboxSensor
   bladeBase: {fileID: 3812330970724034716}
   bladeTip: {fileID: 1553286114855355992}
-  sweepRadius: 0.08
+  sweepRadius: 0.18
   targetLayers:
     serializedVersion: 2
     m_Bits: 256

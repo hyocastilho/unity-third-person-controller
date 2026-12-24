@@ -17,20 +17,24 @@ namespace PrototipoMove.Player
         public readonly PlayerCombatConfig CombatConfig;
         public readonly PlayerRigController RigController;
         public readonly PlayerCombatSensor CombatSensor;
+        public readonly PlayerInteractionSensor InteractionSensor;
 
         public PlayerGroundedState GroundedState;
         public PlayerJumpState JumpState;
         public PlayerFallState FallState;
         public PlayerDrawSheatheState DrawSheatheState;
         public PlayerAttackState AttackState;
+        public PlayerInteractState InteractState;
         public PlayerDeadState DeadState;
 
         public WeaponStance Stance { get; set; } = WeaponStance.Unarmed;
         public bool PendingQuickDrawAttack { get; set; }
+        public IInteractable ActiveInteractable { get; set; }
         public bool IsInCombat => CombatSensor != null && CombatSensor.IsInCombat;
 
         private bool _drawRequested;
         private bool _attackRequested;
+        private bool _interactRequested;
         private float _jumpBufferTimer;
         private Vector3 _pendingRootMotionDelta;
 
@@ -42,7 +46,8 @@ namespace PrototipoMove.Player
             PlayerVitals vitals,
             PlayerCombatConfig combatConfig,
             PlayerRigController rigController,
-            PlayerCombatSensor combatSensor)
+            PlayerCombatSensor combatSensor,
+            PlayerInteractionSensor interactionSensor)
         {
             Machine = machine;
             Movement = movement;
@@ -52,10 +57,12 @@ namespace PrototipoMove.Player
             CombatConfig = combatConfig;
             RigController = rigController;
             CombatSensor = combatSensor;
+            InteractionSensor = interactionSensor;
         }
 
         public void RequestDrawToggle() => _drawRequested = true;
         public void RequestAttack() => _attackRequested = true;
+        public void RequestInteract() => _interactRequested = true;
         public void RequestJump(float bufferDuration) => _jumpBufferTimer = Mathf.Max(_jumpBufferTimer, bufferDuration);
 
         public void TickBuffers(float deltaTime)
@@ -78,6 +85,13 @@ namespace PrototipoMove.Player
             return true;
         }
 
+        public bool ConsumeInteractRequest()
+        {
+            if (!_interactRequested) return false;
+            _interactRequested = false;
+            return true;
+        }
+
         public bool ConsumeJumpRequest()
         {
             if (_jumpBufferTimer <= 0f) return false;
@@ -89,6 +103,7 @@ namespace PrototipoMove.Player
         {
             _drawRequested = false;
             _attackRequested = false;
+            _interactRequested = false;
             _jumpBufferTimer = 0f;
         }
 
