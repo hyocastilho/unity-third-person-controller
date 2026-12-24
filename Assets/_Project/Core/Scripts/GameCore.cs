@@ -25,22 +25,6 @@ namespace PrototipoMove.Core
         public SceneTransitionService SceneTransition { get; private set; }
         public bool IsQuitting { get; private set; }
 
-        /// <summary>
-        /// Indica se a plataforma atual permite encerrar a aplicação via interface (PC/Editor).
-        /// Consoles e WebGL seguem regras de certificação que proíbem botão de saída interno.
-        /// </summary>
-        public static bool CanQuitApplication
-        {
-            get
-            {
-#if UNITY_STANDALONE || UNITY_EDITOR
-                return true;
-#else
-                return false;
-#endif
-            }
-        }
-
         public event Action OnBeforeApplicationQuit;
 
         private void Awake()

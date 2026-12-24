@@ -51,17 +51,6 @@ namespace PrototipoMove.UI
             if (quitButton != null) quitButton.onClick.RemoveListener(HandleQuitClicked);
         }
 
-        public override void OnScreenInitialized(UIManager manager)
-        {
-            base.OnScreenInitialized(manager);
-
-            if (quitButton != null && !GameCore.CanQuitApplication)
-            {
-                quitButton.gameObject.SetActive(false);
-                ConfigureMainMenuNavigationWithoutQuit();
-            }
-        }
-
         public override void OnPush()
         {
             _isTransitioning = false;
@@ -175,29 +164,6 @@ namespace PrototipoMove.UI
             EnsurePanel();
             Panel.SetInteractable(false);
             GameCore.RequestQuit();
-        }
-
-        private void ConfigureMainMenuNavigationWithoutQuit()
-        {
-            if (mainMenuButton == null)
-                return;
-
-            Navigation nav = mainMenuButton.navigation;
-            if (nav.mode == Navigation.Mode.Explicit)
-            {
-                nav.selectOnDown = resumeButton;
-                mainMenuButton.navigation = nav;
-            }
-
-            if (resumeButton != null)
-            {
-                Navigation resumeNav = resumeButton.navigation;
-                if (resumeNav.mode == Navigation.Mode.Explicit)
-                {
-                    resumeNav.selectOnUp = mainMenuButton;
-                    resumeButton.navigation = resumeNav;
-                }
-            }
         }
     }
 }

@@ -3,9 +3,10 @@ using UnityEngine;
 namespace PrototipoMove.Core
 {
     /// <summary>
-    /// Controla dinamicamente a metade/extensão móvel da corda de amarração (SM_Tether_Rope)
-    /// para acompanhar o osso da cabeça/queixo do cavalo durante animações (ex.: Horse_Idle),
-    /// mantendo o nó na argola do poste fixo. Zero alocações de GC em runtime.
+    /// Simulação física Verlet / Position-Based Dynamics (PBD) para a corda de amarração (SM_Tether_Rope),
+    /// conectando o osso da cabeçada do cavalo (headAnchor) à argola fixa do poste (postAnchor / ropeRoot).
+    /// Suporta gravidade real, catenária natural, tensão, inércia de movimento e piso mínimo,
+    /// com zero alocações de GC em runtime e passo fixo independente de framerate.
     /// </summary>
     [DisallowMultipleComponent]
     public class TetherRopeController : MonoBehaviour
@@ -13,6 +14,9 @@ namespace PrototipoMove.Core
         [Header("Referências")]
         [Tooltip("Transform ancorado na tira inferior da cabeçada (filho do osso da mandíbula do cavalo).")]
         [SerializeField] private Transform headAnchor;
+
+        [Tooltip("Transform opcional da argola do poste. Se vazio, usa a posição de repouso do último osso sob ropeRoot.")]
+        [SerializeField] private Transform postAnchor;
 
         [Tooltip("Transform raiz estático dos ossos da corda (Rope_Post_Fixed) preso na argola do poste.")]
         [SerializeField] private Transform ropeRoot;
@@ -23,21 +27,48 @@ namespace PrototipoMove.Core
         [Tooltip("Renderer opcional da corda usado para suspender atualizações quando fora da câmera.")]
         [SerializeField] private Renderer ropeRenderer;
 
-        [Header("Curva de Atenuação (Cabeça → Poste)")]
-        [Tooltip("Fator de acompanhamento por osso (1 = preso ao queixo, 0 = 100% fixo no poste).")]
-        [SerializeField] private float[] followWeights =
-        {
-            1.00f, 0.85f, 0.69f, 0.53f, 0.38f, 0.25f, 0.14f, 0.05f, 0.00f
-        };
+        [Header("Simulação Física (Verlet / PBD)")]
+        [Tooltip("Aceleração da gravidade aplicada às partículas livres da corda (m/s²).")]
+        [SerializeField] private float gravity = -9.81f;
 
+        [Tooltip("Amortecimento por passo fixo (0.90 = muito amortecida, 0.99 = balanço livre).")]
+        [Range(0.80f, 0.995f)]
+        [SerializeField] private float damping = 0.955f;
+
+        [Tooltip("Multiplicador do comprimento de repouso (1.0 = folga modelada no FBX; >1.0 = mais folga).")]
+        [Range(0.90f, 1.35f)]
+        [SerializeField] private float slackMultiplier = 1.0f;
+
+        [Tooltip("Número de iterações PBD por subpasso para rigidez e inextensibilidade da corda.")]
+        [Range(4, 24)]
+        [SerializeField] private int constraintIterations = 14;
+
+        [Tooltip("Frequência de simulação fixa (Hz) para estabilidade independente de FPS.")]
+        [Range(30f, 120f)]
+        [SerializeField] private float simulationHz = 60f;
+
+        [Tooltip("Raio físico mínimo acima do chão (Y = 0) para impedir penetração no terreno.")]
+        [Min(0f)]
+        [SerializeField] private float groundClearance = 0.02f;
+
+        [Header("Alinhamento de Ossos")]
         [Range(0f, 1f)]
-        [SerializeField] private float aimAlignmentWeight = 0.85f;
+        [SerializeField] private float aimAlignmentWeight = 1.0f;
+
+        private const int MaxSubstepsPerFrame = 4;
+        private const int WarmupIterations = 24;
 
         private Vector3[] _restLocalPositions;
         private Quaternion[] _restLocalRotations;
         private Vector3[] _restDirectionsToNext;
+        private float[] _segmentLengths;
+
+        private Vector3[] _currWorldPos;
+        private Vector3[] _prevWorldPos;
+
+        private float _stepAccumulator;
         private bool _isInitialized;
-        private bool _hasSyncedOnce;
+        private bool _hasSimulatedOnce;
 
         private void Awake()
         {
@@ -46,15 +77,17 @@ namespace PrototipoMove.Core
 
         private void OnEnable()
         {
-            _hasSyncedOnce = false;
+            _hasSimulatedOnce = false;
+            _stepAccumulator = 0f;
         }
 
         private void Start()
         {
-            if (_isInitialized)
+            if (_isInitialized && headAnchor != null)
             {
-                UpdateRopePose();
-                _hasSyncedOnce = true;
+                InitializeParticlesToEquilibrium();
+                ApplyParticlesToBones();
+                _hasSimulatedOnce = true;
             }
         }
 
@@ -65,20 +98,28 @@ namespace PrototipoMove.Core
                 return;
             }
 
-            // Guard explícito contra Pause / Time.deltaTime == 0 após o primeiro sync visual.
-            if (_hasSyncedOnce && (Time.deltaTime <= 0f || Time.timeScale <= 0f))
+            // Guard explícito contra Pause / Time.deltaTime == 0 após o sync inicial.
+            if (_hasSimulatedOnce && (Time.deltaTime <= 0f || Time.timeScale <= 0f))
             {
                 return;
             }
 
-            // Otimização offscreen: após o sync inicial, evita trabalho quando fora do frustum da câmera.
-            if (_hasSyncedOnce && ropeRenderer != null && !ropeRenderer.isVisible)
+            // Otimização offscreen: após o sync inicial, evita simulação quando fora do frustum.
+            if (_hasSimulatedOnce && ropeRenderer != null && !ropeRenderer.isVisible)
             {
                 return;
             }
 
-            UpdateRopePose();
-            _hasSyncedOnce = true;
+            if (!_hasSimulatedOnce)
+            {
+                InitializeParticlesToEquilibrium();
+                ApplyParticlesToBones();
+                _hasSimulatedOnce = true;
+                return;
+            }
+
+            StepSimulation(Time.deltaTime);
+            ApplyParticlesToBones();
         }
 
         /// <summary>
@@ -87,11 +128,14 @@ namespace PrototipoMove.Core
         public void SetHeadAnchor(Transform newHeadAnchor)
         {
             headAnchor = newHeadAnchor;
-            _hasSyncedOnce = false;
+            _hasSimulatedOnce = false;
+            _stepAccumulator = 0f;
+
             if (_isInitialized && headAnchor != null)
             {
-                UpdateRopePose();
-                _hasSyncedOnce = true;
+                InitializeParticlesToEquilibrium();
+                ApplyParticlesToBones();
+                _hasSimulatedOnce = true;
             }
         }
 
@@ -121,6 +165,9 @@ namespace PrototipoMove.Core
             _restLocalPositions = new Vector3[count];
             _restLocalRotations = new Quaternion[count];
             _restDirectionsToNext = new Vector3[count - 1];
+            _segmentLengths = new float[count - 1];
+            _currWorldPos = new Vector3[count];
+            _prevWorldPos = new Vector3[count];
 
             for (int i = 0; i < count; i++)
             {
@@ -130,30 +177,191 @@ namespace PrototipoMove.Core
 
             for (int i = 0; i < count - 1; i++)
             {
-                Vector3 dir = _restLocalPositions[i + 1] - _restLocalPositions[i];
-                _restDirectionsToNext[i] = dir.sqrMagnitude > 1e-8f ? dir.normalized : Vector3.down;
+                Vector3 localDir = _restLocalPositions[i + 1] - _restLocalPositions[i];
+                _restDirectionsToNext[i] = localDir.sqrMagnitude > 1e-8f ? localDir.normalized : Vector3.down;
+
+                Vector3 worldA = ropeRoot.TransformPoint(_restLocalPositions[i]);
+                Vector3 worldB = ropeRoot.TransformPoint(_restLocalPositions[i + 1]);
+                _segmentLengths[i] = Mathf.Max(0.01f, Vector3.Distance(worldA, worldB));
             }
 
             _isInitialized = true;
         }
 
-        private void UpdateRopePose()
+        private Vector3 GetPostAnchorWorldPosition()
         {
-            int count = ropeSegments.Length;
-            Vector3 anchorLocal = ropeRoot.InverseTransformPoint(headAnchor.position);
-            Vector3 delta = anchorLocal - _restLocalPositions[0];
+            if (postAnchor != null)
+            {
+                return postAnchor.position;
+            }
+
+            return ropeRoot.TransformPoint(_restLocalPositions[_restLocalPositions.Length - 1]);
+        }
+
+        private void InitializeParticlesToEquilibrium()
+        {
+            int count = _currWorldPos.Length;
+            Vector3 pHead = headAnchor.position;
+            Vector3 pPost = GetPostAnchorWorldPosition();
+
+            float totalRestLen = 0f;
+            for (int i = 0; i < _segmentLengths.Length; i++)
+            {
+                totalRestLen += _segmentLengths[i] * slackMultiplier;
+            }
+
+            float chordLen = Vector3.Distance(pHead, pPost);
+            float excess = Mathf.Max(0f, totalRestLen - chordLen);
+            float initialSag = Mathf.Sqrt(excess * totalRestLen * 0.375f);
 
             for (int i = 0; i < count; i++)
             {
-                float weight = GetWeight(i, count);
-                if (weight > 0f)
+                float t = (float)i / (count - 1);
+                Vector3 p = Vector3.Lerp(pHead, pPost, t);
+                p.y -= initialSag * Mathf.Sin(Mathf.PI * t);
+                if (p.y < groundClearance)
                 {
-                    ropeSegments[i].localPosition = _restLocalPositions[i] + delta * weight;
+                    p.y = groundClearance;
+                }
+
+                _currWorldPos[i] = p;
+                _prevWorldPos[i] = p;
+            }
+
+            // Relaxamento inicial para eliminar qualquer salto ou quique no 1º frame
+            float dt = 1f / Mathf.Max(30f, simulationHz);
+            for (int w = 0; w < WarmupIterations; w++)
+            {
+                IntegrateVerlet(dt);
+                SolveConstraints(pHead, pPost);
+            }
+
+            // Zera velocidade residual após o warm-up
+            for (int i = 0; i < count; i++)
+            {
+                _prevWorldPos[i] = _currWorldPos[i];
+            }
+        }
+
+        private void StepSimulation(float deltaTime)
+        {
+            float fixedDt = 1f / Mathf.Max(30f, simulationHz);
+            _stepAccumulator = Mathf.Min(_stepAccumulator + deltaTime, fixedDt * MaxSubstepsPerFrame);
+
+            Vector3 pHead = headAnchor.position;
+            Vector3 pPost = GetPostAnchorWorldPosition();
+
+            int steps = 0;
+            while (_stepAccumulator >= fixedDt && steps < MaxSubstepsPerFrame)
+            {
+                IntegrateVerlet(fixedDt);
+                SolveConstraints(pHead, pPost);
+                _stepAccumulator -= fixedDt;
+                steps++;
+            }
+
+            // Garante que as extremidades acompanhem exatamente a pose animada no frame atual
+            if (steps == 0)
+            {
+                SolveConstraints(pHead, pPost);
+            }
+        }
+
+        private void IntegrateVerlet(float dt)
+        {
+            int count = _currWorldPos.Length;
+            float dtSq = dt * dt;
+            Vector3 gravStep = new Vector3(0f, gravity * dtSq, 0f);
+
+            for (int i = 1; i < count - 1; i++)
+            {
+                Vector3 current = _currWorldPos[i];
+                Vector3 velocity = (current - _prevWorldPos[i]) * damping;
+                _prevWorldPos[i] = current;
+                _currWorldPos[i] = current + velocity + gravStep;
+            }
+        }
+
+        private void SolveConstraints(Vector3 pHead, Vector3 pPost)
+        {
+            int count = _currWorldPos.Length;
+            int last = count - 1;
+
+            for (int iter = 0; iter < constraintIterations; iter++)
+            {
+                _currWorldPos[0] = pHead;
+                _currWorldPos[last] = pPost;
+
+                // Alterna direção da varredura para convergência simétrica sem viés
+                bool forward = (iter & 1) == 0;
+                if (forward)
+                {
+                    for (int i = 0; i < last; i++)
+                    {
+                        EnforceDistanceConstraint(i, i + 1, _segmentLengths[i] * slackMultiplier, i == 0, (i + 1) == last);
+                    }
                 }
                 else
                 {
-                    ropeSegments[i].localPosition = _restLocalPositions[i];
+                    for (int i = last - 1; i >= 0; i--)
+                    {
+                        EnforceDistanceConstraint(i, i + 1, _segmentLengths[i] * slackMultiplier, i == 0, (i + 1) == last);
+                    }
                 }
+
+                // Piso mínimo para evitar atravessar o chão
+                for (int i = 1; i < last; i++)
+                {
+                    if (_currWorldPos[i].y < groundClearance)
+                    {
+                        Vector3 p = _currWorldPos[i];
+                        p.y = groundClearance;
+                        _currWorldPos[i] = p;
+                    }
+                }
+            }
+
+            _currWorldPos[0] = pHead;
+            _currWorldPos[last] = pPost;
+        }
+
+        private void EnforceDistanceConstraint(int idxA, int idxB, float restLen, bool pinA, bool pinB)
+        {
+            Vector3 delta = _currWorldPos[idxB] - _currWorldPos[idxA];
+            float dist = delta.magnitude;
+            if (dist < 1e-6f)
+            {
+                return;
+            }
+
+            float diff = (dist - restLen) / dist;
+            if (pinA && pinB)
+            {
+                return;
+            }
+
+            if (pinA)
+            {
+                _currWorldPos[idxB] -= delta * diff;
+            }
+            else if (pinB)
+            {
+                _currWorldPos[idxA] += delta * diff;
+            }
+            else
+            {
+                Vector3 corr = delta * (0.5f * diff);
+                _currWorldPos[idxA] += corr;
+                _currWorldPos[idxB] -= corr;
+            }
+        }
+
+        private void ApplyParticlesToBones()
+        {
+            int count = ropeSegments.Length;
+            for (int i = 0; i < count; i++)
+            {
+                ropeSegments[i].localPosition = ropeRoot.InverseTransformPoint(_currWorldPos[i]);
             }
 
             if (aimAlignmentWeight <= 0f)
@@ -171,24 +379,22 @@ namespace PrototipoMove.Core
 
                 Quaternion deltaRot = Quaternion.FromToRotation(_restDirectionsToNext[i], currentDir.normalized);
                 Quaternion targetRot = deltaRot * _restLocalRotations[i];
-                ropeSegments[i].localRotation = Quaternion.Slerp(_restLocalRotations[i], targetRot, aimAlignmentWeight);
+                ropeSegments[i].localRotation = aimAlignmentWeight >= 0.999f
+                    ? targetRot
+                    : Quaternion.Slerp(_restLocalRotations[i], targetRot, aimAlignmentWeight);
             }
-        }
 
-        private float GetWeight(int index, int count)
-        {
-            if (followWeights != null && index < followWeights.Length)
+            // Último osso mantém orientação consistente com o segmento adjacente
+            int last = count - 1;
+            Vector3 lastDir = ropeSegments[last].localPosition - ropeSegments[last - 1].localPosition;
+            if (lastDir.sqrMagnitude > 1e-8f)
             {
-                return Mathf.Clamp01(followWeights[index]);
+                Quaternion deltaRot = Quaternion.FromToRotation(_restDirectionsToNext[last - 1], lastDir.normalized);
+                Quaternion targetRot = deltaRot * _restLocalRotations[last];
+                ropeSegments[last].localRotation = aimAlignmentWeight >= 0.999f
+                    ? targetRot
+                    : Quaternion.Slerp(_restLocalRotations[last], targetRot, aimAlignmentWeight);
             }
-
-            if (count <= 1)
-            {
-                return 0f;
-            }
-
-            float t = (float)index / (count - 1);
-            return Mathf.Pow(1f - t, 1.35f);
         }
     }
 }

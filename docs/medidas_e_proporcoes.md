@@ -47,6 +47,8 @@ Este documento registra a auditoria de dimensões reais (extraídas diretamente 
 | **Baú (`Medieval_Chest`)** | Largura (X) | `0,90 m – 1,10 m` | `1,169 m` | **`1,000 m`** (`scaleX = 0.8554`) | Ajustado |
 | **Baú (`Medieval_Chest`)** | Profundidade (Z) | `0,55 m` | `0,823 m` | **`0,550 m`** (`scaleZ = 0.6683`) | Ajustado |
 | **Baú (Colisor)** | `BoxCollider` (mundo) | Alinhado à malha | `1,00 × 1,00 × 1,00 m` (desalinhado) | **`1,000 × 0,600 × 0,550 m`** (local `1.169 × 0.8303 × 0.8228`) | Ajustado |
+| **Poste (`PF_Hitching_Post`)** | Altura × Largura × Profundidade / Argola | Semirrealista proporcional ao cavalo (`1,50 m` cernelha) | `1,33 × 0,76 × 0,48 m` (*stylized*); argola `Y = 0,95 m` | **`1,17 × 0,65 × 0,37 m`** (semirrealista 2K PBR); argola **`Y = 0,90 m`** (`localZ = -0,140`) | Remodelado |
+| **Corda (`PF_Tether_Rope`)** | Rig / Repouso / Física | Encaixe exato + física de indústria | 9 ossos; ponta em `Y = 1,959 m` (flutuando); interp. linear | **13 ossos** (`Rope_Seg_00..12`); repouso exato `Y = 0,900 → 1,335 m` (`0,000 m` no poste, `0,008 m` na cabeçada); solver **Verlet / PBD** zero-GC | Remodelado |
 
 ### 3.2 Escala Arquitetônica Ampliada (+25% a +35% para 3ª Pessoa e Combate)
 

@@ -1,14 +1,14 @@
 fileFormatVersion: 2
-guid: a5dd3847d24c92d48b89cbd69f274b6f
+guid: 7c3e83d5446877a489272aa2ab4361cd
 ModelImporter:
-  serializedVersion: 24300
+  serializedVersion: 24600
   internalIDToNameTable: []
   externalObjects:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: BPY_PBRSource
-    second: {fileID: 2100000, guid: 9e61edca999463140bef24154ffa2bea, type: 2}
+    second: {fileID: 2100000, guid: 738aab60475491846a20af74d6f4e5de, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -44,6 +44,8 @@ ModelImporter:
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 0
     importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 1
@@ -65,6 +67,8 @@ ModelImporter:
     generateMeshLods: 0
     meshLodGenerationFlags: 0
     maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
     meshOptimizationFlags: -1
     indexFormat: 0
     secondaryUVAngleDistortion: 8
@@ -84,6 +88,7 @@ ModelImporter:
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1
     normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 0
   referencedClips: []
   importAnimation: 1
   humanDescription:
@@ -514,13 +519,13 @@ ModelImporter:
         length: 0
         modified: 0
     skeleton:
-    - name: Knight(Clone)
+    - name: Dom_Knight(Clone)
       parentName: 
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Armature
-      parentName: Knight(Clone)
+      parentName: Dom_Knight(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
       scale: {x: 100, y: 100, z: 100}
@@ -607,7 +612,7 @@ ModelImporter:
     - name: LeftIndexIntermediate
       parentName: LeftIndexProximal
       position: {x: 1.4901161e-10, y: 0.0003856586, z: -2.2351741e-10}
-      rotation: {x: -0.013541242, y: 0.11986792, z: -0.036177333, w: 0.99203813}
+      rotation: {x: -0.013541271, y: 0.11986789, z: -0.03617736, w: 0.99203813}
       scale: {x: 1.0000001, y: 1.0000004, z: 1.0000002}
     - name: LeftIndexDistal
       parentName: LeftIndexIntermediate
@@ -632,7 +637,7 @@ ModelImporter:
     - name: LeftLittleProximal
       parentName: LeftHand
       position: {x: 0.00037499281, y: 0.0008731448, z: -0.00037159317}
-      rotation: {x: -0.053350072, y: -0.9765226, z: 0.030941514, w: -0.20639797}
+      rotation: {x: -0.053350206, y: -0.9765226, z: 0.030941496, w: -0.20639788}
       scale: {x: 0.9999994, y: 0.9999998, z: 0.9999994}
     - name: LeftLittleIntermediate
       parentName: LeftLittleProximal
@@ -652,7 +657,7 @@ ModelImporter:
     - name: LeftThumbIntermediate
       parentName: LeftThumbProximal
       position: {x: 2.0489097e-10, y: 0.00053002796, z: 6.3329936e-10}
-      rotation: {x: 0.021252945, y: -0.3442908, z: 0.023095898, w: 0.9383383}
+      rotation: {x: 0.021252953, y: -0.34429082, z: 0.023095898, w: 0.9383383}
       scale: {x: 1, y: 1.0000002, z: 0.9999999}
     - name: LeftThumbDistal
       parentName: LeftThumbIntermediate
@@ -667,12 +672,12 @@ ModelImporter:
     - name: RightUpperArm
       parentName: RightShoulder
       position: {x: 7.4505804e-11, y: 0.001279061, z: 0.0000000010523945}
-      rotation: {x: 0.13162892, y: 0.62288004, z: -0.07615723, w: 0.76739454}
+      rotation: {x: 0.13162893, y: 0.62288004, z: -0.07615725, w: 0.7673946}
       scale: {x: 1, y: 0.9999999, z: 0.9999999}
     - name: RightLowerArm
       parentName: RightUpperArm
       position: {x: -5.2154064e-10, y: 0.0028859521, z: 6.705522e-10}
-      rotation: {x: 0.0375714, y: 0.038135007, z: 0.0014091651, w: 0.9985651}
+      rotation: {x: 0.03757136, y: 0.038135003, z: 0.0014092021, w: 0.998565}
       scale: {x: 1.0000005, y: 1.0000001, z: 0.99999964}
     - name: RightHand
       parentName: RightLowerArm
@@ -682,12 +687,12 @@ ModelImporter:
     - name: RightMiddleProximal
       parentName: RightHand
       position: {x: -0.00016178864, y: 0.0010923451, z: 0.00017612784}
-      rotation: {x: 0.025636353, y: -0.9562775, z: -0.021952352, w: 0.2905068}
+      rotation: {x: 0.025635066, y: -0.95627755, z: -0.021951623, w: 0.29050702}
       scale: {x: 0.99999976, y: 0.9999994, z: 1}
     - name: RightMiddleIntermediate
       parentName: RightMiddleProximal
       position: {x: -7.543713e-10, y: 0.00038565308, z: -1.4901161e-10}
-      rotation: {x: -0.004562264, y: -0.11756204, z: 0.03850266, w: 0.9923084}
+      rotation: {x: -0.0045631905, y: -0.11756205, z: 0.038503204, w: 0.99230844}
       scale: {x: 1.0000001, y: 1.0000006, z: 1.0000005}
     - name: RightMiddleDistal
       parentName: RightMiddleIntermediate
@@ -697,12 +702,12 @@ ModelImporter:
     - name: RightIndexProximal
       parentName: RightHand
       position: {x: 0.0000056004897, y: 0.0010742281, z: 0.0004422207}
-      rotation: {x: 0.025635518, y: -0.9562734, z: -0.021950223, w: 0.29052082}
+      rotation: {x: 0.025636882, y: -0.95627344, z: -0.021949021, w: 0.29052043}
       scale: {x: 1, y: 0.9999994, z: 1}
     - name: RightIndexIntermediate
       parentName: RightIndexProximal
       position: {x: 6.1467287e-10, y: 0.00038565614, z: 2.2351741e-10}
-      rotation: {x: -0.013541771, y: -0.119869284, z: 0.036182806, w: 0.9920377}
+      rotation: {x: -0.013542503, y: -0.11986913, z: 0.03618424, w: 0.99203765}
       scale: {x: 1, y: 1.0000001, z: 1.0000001}
     - name: RightIndexDistal
       parentName: RightIndexIntermediate
@@ -712,12 +717,12 @@ ModelImporter:
     - name: RightRingProximal
       parentName: RightHand
       position: {x: -0.0002568769, y: 0.0010336718, z: -0.000016468539}
-      rotation: {x: 0.041772, y: -0.949841, z: -0.002822178, w: 0.30991814}
+      rotation: {x: 0.041772097, y: -0.94984096, z: -0.002821786, w: 0.30991817}
       scale: {x: 0.9999995, y: 0.99999934, z: 0.99999964}
     - name: RightRingIntermediate
       parentName: RightRingProximal
       position: {x: 6.519258e-10, y: 0.0003784456, z: 2.9802322e-10}
-      rotation: {x: -0.02991267, y: -0.11058099, z: 0.019543197, w: 0.9932247}
+      rotation: {x: -0.029912926, y: -0.11058118, z: 0.019542294, w: 0.9932246}
       scale: {x: 1.0000001, y: 0.99999964, z: 1.0000004}
     - name: RightRingDistal
       parentName: RightRingIntermediate
@@ -727,7 +732,7 @@ ModelImporter:
     - name: RightLittleProximal
       parentName: RightHand
       position: {x: -0.00032046103, y: 0.0009228437, z: -0.00029453036}
-      rotation: {x: 0.03517312, y: -0.97934693, z: -0.01881145, w: 0.19821356}
+      rotation: {x: 0.03517485, y: -0.97934693, z: -0.018811388, w: 0.19821328}
       scale: {x: 0.9999994, y: 0.9999998, z: 0.9999997}
     - name: RightLittleIntermediate
       parentName: RightLittleProximal
@@ -742,12 +747,12 @@ ModelImporter:
     - name: RightThumbProximal
       parentName: RightHand
       position: {x: 0.00021714107, y: 0.00033321118, z: 0.00013449929}
-      rotation: {x: -0.22584696, y: -0.90699995, z: -0.3296109, w: -0.13304514}
+      rotation: {x: -0.22584651, y: -0.9070001, z: -0.32961047, w: -0.1330452}
       scale: {x: 0.9999995, y: 0.9999997, z: 0.99999994}
     - name: RightThumbIntermediate
       parentName: RightThumbProximal
       position: {x: 6.1467287e-10, y: 0.000530029, z: -0.0000000010430813}
-      rotation: {x: 0.021252768, y: 0.34429166, z: -0.023093658, w: 0.93833804}
+      rotation: {x: 0.02125031, y: 0.3442917, z: -0.023093749, w: 0.93833804}
       scale: {x: 1, y: 1.0000006, z: 1.0000004}
     - name: RightThumbDistal
       parentName: RightThumbIntermediate
@@ -805,7 +810,7 @@ ModelImporter:
       rotation: {x: -0.062715456, y: -0.26487, z: -0.90038705, w: 0.33943146}
       scale: {x: 0.9999968, y: 1.0000023, z: 0.9999998}
     - name: output_unwrapped
-      parentName: Knight(Clone)
+      parentName: Dom_Knight(Clone)
       position: {x: 0.000000019967553, y: 0.0000000032311254, z: 0.0000000059604637}
       rotation: {x: -0.7071068, y: -0.000000008429373, z: -0.0000000050576245, w: 0.7071068}
       scale: {x: 99.999985, y: 99.999985, z: 99.999985}
@@ -833,3 +838,4 @@ ModelImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
+  script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}

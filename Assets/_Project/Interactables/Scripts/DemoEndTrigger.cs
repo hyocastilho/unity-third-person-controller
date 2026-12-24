@@ -18,7 +18,6 @@ namespace PrototipoMove.Interactables
         [SerializeField, TextArea(2, 4)] private string modalMessage = "Você completou o trajeto do PrototipoMove!\nDeseja encerrar o jogo ou voltar ao menu principal?";
         [SerializeField] private string quitButtonLabel = "ENCERRAR JOGO";
         [SerializeField] private string mainMenuButtonLabel = "MENU PRINCIPAL";
-        [SerializeField] private string consoleRestartLabel = "REINICIAR";
 
         private bool _hasTriggered;
         private bool _isTransitioning;
@@ -50,32 +49,16 @@ namespace PrototipoMove.Interactables
 
             if (core != null && core.UI != null)
             {
-                if (GameCore.CanQuitApplication)
-                {
-                    core.UI.ShowConfirmationDialog(
-                        modalTitle,
-                        modalMessage,
-                        quitButtonLabel,
-                        mainMenuButtonLabel,
-                        onConfirm: HandleQuitSelected,
-                        onCancel: HandleMainMenuSelected,
-                        focusCancelByDefault: false,
-                        closeOnConfirm: false,
-                        closeOnCancel: false);
-                }
-                else
-                {
-                    core.UI.ShowConfirmationDialog(
-                        modalTitle,
-                        modalMessage,
-                        mainMenuButtonLabel,
-                        consoleRestartLabel,
-                        onConfirm: HandleMainMenuSelected,
-                        onCancel: HandleRestartDemoSelected,
-                        focusCancelByDefault: false,
-                        closeOnConfirm: false,
-                        closeOnCancel: false);
-                }
+                core.UI.ShowConfirmationDialog(
+                    modalTitle,
+                    modalMessage,
+                    quitButtonLabel,
+                    mainMenuButtonLabel,
+                    onConfirm: HandleQuitSelected,
+                    onCancel: HandleMainMenuSelected,
+                    focusCancelByDefault: false,
+                    closeOnConfirm: false,
+                    closeOnCancel: false);
 
                 return;
             }
@@ -96,11 +79,6 @@ namespace PrototipoMove.Interactables
         private void HandleMainMenuSelected()
         {
             LoadTargetScene(mainMenuSceneName);
-        }
-
-        private void HandleRestartDemoSelected()
-        {
-            LoadTargetScene(SceneManager.GetActiveScene().name);
         }
 
         private void LoadTargetScene(string sceneName)

@@ -44,11 +44,6 @@ namespace PrototipoMove.UI.MainMenu
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            if (quitButton != null && !GameCore.CanQuitApplication)
-            {
-                quitButton.gameObject.SetActive(false);
-            }
-
             if (mainMenuPanel != null)
             {
                 mainMenuPanel.SetInteractable(false);
