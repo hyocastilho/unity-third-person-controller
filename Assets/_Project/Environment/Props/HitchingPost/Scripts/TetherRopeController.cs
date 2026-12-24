@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace PrototipoMove.Core
+namespace PrototipoMove.Environment
 {
     /// <summary>
     /// Simulação física Verlet / Position-Based Dynamics (PBD) para a corda de amarração (SM_Tether_Rope),

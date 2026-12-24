@@ -9,15 +9,15 @@ TerrainLayer:
   m_Name: TL_Rock_Slope
   m_DiffuseTexture: {fileID: 2800000, guid: 29fb1d74eb7a2cb49b42b10bfe126436, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 5f5afa8c515fb1c4fb0b585a08448a7c, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: 51680871a0da9b1499433b0f09056ee5, type: 3}
+  m_MaskMapTexture: {fileID: 0}
   m_TileSize: {x: 5, y: 5}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
-  m_Smoothness: 0.22
+  m_Smoothness: 0.2
   m_NormalScale: 1
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_DiffuseRemapMax: {x: 0.55, y: 0.53, z: 0.5, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
-  m_SmoothnessSource: 1
+  m_SmoothnessSource: 2

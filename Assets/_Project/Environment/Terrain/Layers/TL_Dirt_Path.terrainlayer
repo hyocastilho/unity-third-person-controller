@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: TL_Dirt_Path
   m_DiffuseTexture: {fileID: 2800000, guid: bcf2a0bcd9de1d742ae6791a4d20a2c7, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 849f26dcf3216aa4cb69846c0c44a51e, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: 4478c30bfd1af984b8c28c36168276e3, type: 3}
+  m_MaskMapTexture: {fileID: 0}
   m_TileSize: {x: 4.5, y: 4.5}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
@@ -20,4 +20,4 @@ TerrainLayer:
   m_DiffuseRemapMax: {x: 0.92, y: 0.89, z: 0.85, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
-  m_SmoothnessSource: 1
+  m_SmoothnessSource: 2

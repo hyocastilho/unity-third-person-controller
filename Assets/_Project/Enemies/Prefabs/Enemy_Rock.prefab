@@ -86,6 +86,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4756917872876476405}
     m_Modifications:
+    - target: {fileID: 141494584, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: 'm_CapsuleColliders.Array.data[0]'
+      value: 
+      objectReference: {fileID: 0}
     - target: {fileID: 573555845558679307, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
       propertyPath: m_Enabled
       value: 0
@@ -198,7 +202,21 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 2182759624715692894, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 1587885444814833136, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 916789656665434738, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 573555845558679307, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 8437526657237393697, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 6460700636202800942, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 2360376629375274009, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 8688260267223126479, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 2305193780474044514, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 5210741362023252613, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 6253809853335150344, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 5320789590815596505, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 7430845759072930900, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+    - {fileID: 759452852102356679, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
