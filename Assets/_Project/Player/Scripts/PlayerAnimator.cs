@@ -27,6 +27,33 @@ namespace PrototipoMove.Player
         private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
         private static readonly int AnimSpeedHash = Animator.StringToHash("AnimSpeed");
         private static readonly int IsDeadHash = Animator.StringToHash("IsDead");
+        private static readonly int IsWeaponDrawnHash = Animator.StringToHash("IsWeaponDrawn");
+        private static readonly int DrawSwordHash = Animator.StringToHash("DrawSword");
+        private static readonly int QuickDrawAttackHash = Animator.StringToHash("QuickDrawAttack");
+
+        public void SetAnimator(Animator newAnimator)
+        {
+            if (newAnimator != null)
+                animator = newAnimator;
+        }
+
+        public void SetWeaponDrawn(bool isDrawn)
+        {
+            if (animator != null)
+                animator.SetBool(IsWeaponDrawnHash, isDrawn);
+        }
+
+        public void TriggerDrawSword()
+        {
+            if (animator != null)
+                animator.SetTrigger(DrawSwordHash);
+        }
+
+        public void TriggerQuickDrawAttack()
+        {
+            if (animator != null)
+                animator.SetTrigger(QuickDrawAttackHash);
+        }
 
         private void Awake()
         {

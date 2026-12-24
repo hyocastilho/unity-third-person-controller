@@ -324,7 +324,7 @@ namespace PrototipoMove.Player
             _animator.SetLookAtWeight(0f);
         }
 
-        private void AutoBindMissingSockets()
+        public void AutoBindMissingSockets()
         {
             if (socketRightHandWeapon != null && socketLeftHandOffhand != null &&
                 socketHipLeftScabbard != null && socketBackWeapon != null &&
