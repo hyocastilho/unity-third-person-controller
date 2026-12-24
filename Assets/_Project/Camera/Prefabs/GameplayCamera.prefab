@@ -29,7 +29,7 @@ Transform:
   m_GameObject: {fileID: 6415579085229041162}
   serializedVersion: 2
   m_LocalRotation: {x: 0.08715574, y: 0, z: 0, w: 0.9961947}
-  m_LocalPosition: {x: 0, y: 2.2, z: -22.5}
+  m_LocalPosition: {x: 0, y: 1.9, z: -21.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -68,7 +68,7 @@ Camera:
     height: 1
   near clip plane: 0.1
   far clip plane: 250
-  field of view: 60
+  field of view: 70
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -152,8 +152,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Camera.ThirdPersonCamera
   config: {fileID: 11400000, guid: 5814c1da8b2f9bf44bd89cea1bbfcbed, type: 2}
   target: {fileID: 0}
-  tpcOffset: {x: 0, y: 2.2, z: -4.5}
-  shoulderOffset: {x: 0.7, y: 1.8, z: -2.2}
+  tpcOffset: {x: 0, y: 1.9, z: -3.2}
+  shoulderOffset: {x: 0.65, y: 1.7, z: -2.5}
   transitionSpeed: 6
   mouseSensitivity: 0.15
   gamepadSensitivity: 140
@@ -179,5 +179,5 @@ MonoBehaviour:
   shoulderBobMultiplier: 0.45
   bobSmoothSpeed: 10
   enableSprintFov: 1
-  sprintFovBoost: 7
+  sprintFovBoost: 5
   fovTransitionSpeed: 8

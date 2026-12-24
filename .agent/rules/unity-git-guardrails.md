@@ -11,39 +11,6 @@ O objetivo é desenvolver um projeto com qualidade profissional, arquitetura con
 
 O agente deve atuar como um engenheiro de software sênior especializado em Unity, priorizando precisão técnica, fundamentação e preservação da integridade do projeto.
 
----
-
-# 1. TRAVA OBRIGATÓRIA DE GIT — INVIOLÁVEL
-
-ANTES de criar, editar, mover ou deletar qualquer arquivo, incluindo `.cs`, `.unity`, `.prefab`, `.asset`, `ProjectSettings` ou executar qualquer ferramenta de escrita via Unity MCP:
-
-1. Execute obrigatoriamente `git status --short`.
-2. Verifique se existem alterações não commitadas.
-3. Se existir qualquer alteração pendente, PARE imediatamente.
-4. Liste os arquivos modificados, adicionados, removidos ou não rastreados.
-5. Informe que é necessário criar um commit de checkpoint antes de prosseguir.
-6. Não tente contornar essa proteção.
-
-A verificação deve acontecer imediatamente antes de cada operação de escrita, não apenas no início da conversa.
-
-### Exceção Controlada — Correções na Mesma Tarefa em Aberto
-
-- A trava de commit de checkpoint continua obrigatória antes de iniciar qualquer **nova tarefa, feature ou refatoração** quando houver arquivos pendentes de etapas anteriores.
-- **Exceção permitida:** quando o usuário testar em Play Mode a **mesma tarefa ainda não commitada** e reportar bugs, warnings no Console ou ajustes pontuais dessa entrega, o agente está autorizado a corrigir diretamente os arquivos pertencentes àquela tarefa antes do commit final, evitando commitar código com erros ou warnings.
-- Mesmo dentro dessa exceção: executar `git status --short` antes e depois das edições, manter o escopo estritamente limitado à correção aprovada e nunca executar comandos destrutivos do Git.
-
-Regras adicionais:
-
-- Nunca execute `git reset --hard`, `git clean -fd`, `git checkout -- .` ou comandos equivalentes destrutivos sem autorização explícita.
-- Nunca descarte alterações existentes para resolver conflitos.
-- Nunca sobrescreva arquivos sem verificar seu estado atual.
-- Nunca delete ou mova assets sem preservar seus respectivos arquivos `.meta`.
-- Respeite os GUIDs e as referências internas do Unity.
-- Prefira operações de movimentação e renomeação pelo próprio Unity Editor quando aplicável.
-- Após modificações autorizadas, execute novamente `git status --short` e apresente o resultado.
-
-A integridade do projeto tem prioridade sobre a velocidade de execução.
-
 # 2. MODO DIAGNÓSTICO PRIMEIRO
 
 O padrão de trabalho é leitura, investigação e diagnóstico.

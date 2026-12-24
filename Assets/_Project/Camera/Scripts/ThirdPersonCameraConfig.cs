@@ -10,8 +10,8 @@ namespace PrototipoMove.Camera
     public class ThirdPersonCameraConfig : ScriptableObject
     {
         [Header("Offsets e Transição")]
-        public Vector3 tpcOffset = new Vector3(0f, 2.2f, -4.5f);
-        public Vector3 shoulderOffset = new Vector3(0.7f, 1.8f, -2.2f);
+        public Vector3 tpcOffset = new Vector3(0f, 1.9f, -3.2f);
+        public Vector3 shoulderOffset = new Vector3(0.65f, 1.7f, -2.5f);
         [Min(0.1f)] public float transitionSpeed = 6f;
 
         [Header("Controle de Rotação (Mouse / Controle)")]
@@ -45,7 +45,7 @@ namespace PrototipoMove.Camera
 
         [Header("FOV Dinâmico (Sprint)")]
         public bool enableSprintFov = true;
-        public float sprintFovBoost = 7f;
+        public float sprintFovBoost = 5f;
         [Min(0.1f)] public float fovTransitionSpeed = 8f;
     }
 }

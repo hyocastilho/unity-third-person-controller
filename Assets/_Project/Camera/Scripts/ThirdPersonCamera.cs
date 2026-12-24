@@ -10,8 +10,8 @@ namespace PrototipoMove.Camera
 
         [Header("Alvo e Posição")]
         [SerializeField] private Transform target;
-        [SerializeField] private Vector3 tpcOffset = new Vector3(0f, 2.2f, -4.5f);
-        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.7f, 1.8f, -2.2f);
+        [SerializeField] private Vector3 tpcOffset = new Vector3(0f, 1.9f, -3.2f);
+        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.65f, 1.7f, -2.5f);
         [SerializeField] private float transitionSpeed = 6f;
 
         [Header("Controle de Rotação (Mouse / Controle)")]
@@ -45,7 +45,7 @@ namespace PrototipoMove.Camera
 
         [Header("FOV Dinâmico (Sprint)")]
         [SerializeField] private bool enableSprintFov = true;
-        [SerializeField] private float sprintFovBoost = 7f;
+        [SerializeField] private float sprintFovBoost = 5f;
         [SerializeField] private float fovTransitionSpeed = 8f;
 
         private float yaw;

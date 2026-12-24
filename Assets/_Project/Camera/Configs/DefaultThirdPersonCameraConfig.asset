@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b711578c9589dcf4c93f3d77ef9bb4d1, type: 3}
   m_Name: DefaultThirdPersonCameraConfig
   m_EditorClassIdentifier: PrototipoMove.Camera::PrototipoMove.Camera.ThirdPersonCameraConfig
-  tpcOffset: {x: 0, y: 2.2, z: -4.5}
-  shoulderOffset: {x: 0.7, y: 1.8, z: -2.2}
+  tpcOffset: {x: 0, y: 1.9, z: -3.2}
+  shoulderOffset: {x: 0.65, y: 1.7, z: -2.5}
   transitionSpeed: 6
   mouseSensitivity: 0.15
   gamepadSensitivity: 140
@@ -39,5 +39,5 @@ MonoBehaviour:
   shoulderBobMultiplier: 0.45
   bobSmoothSpeed: 10
   enableSprintFov: 1
-  sprintFovBoost: 7
+  sprintFovBoost: 5
   fovTransitionSpeed: 8
