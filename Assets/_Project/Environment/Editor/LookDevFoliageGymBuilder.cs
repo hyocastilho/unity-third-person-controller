@@ -33,6 +33,7 @@ namespace PrototipoMove.Environment.Editor
         public const string RainSplashMatPath = VfxFolder + "/M_Rain_Splash.mat";
         public const string RainStreakTexPath = VfxFolder + "/T_RainStreak_Mask.png";
         public const string RainSplashTexPath = VfxFolder + "/T_RainSplash_Mask.png";
+        public const string RainRigPrefabPath = GrassClumpMeshGenerator.PrefabsFolder + "/PF_RainVfxRig.prefab";
         public const string VolumeProfilePath = "Assets/_Project/Settings/SampleSceneProfile.asset";
         public const string PlayerPrefabPath = "Assets/_Project/Player/Prefabs/Player.prefab";
         public const string HorsePrefabPath = "Assets/_Project/Mounts/Horse/Prefabs/PF_Horse_Arabian.prefab";
@@ -446,7 +447,9 @@ namespace PrototipoMove.Environment.Editor
             }
 
             // --- Core Gameplay Context (Required by EVERY playable scene to activate Input, Camera, HUD & Pause) ---
+            var coreRoot = new GameObject("--- CORE ---");
             var contextGo = new GameObject("_SceneContext");
+            contextGo.transform.SetParent(coreRoot.transform, false);
             var sceneContext = contextGo.AddComponent<SceneContext>();
             var contextSo = new SerializedObject(sceneContext);
             SerializedProperty initialStateProp = contextSo.FindProperty("initialGameState");
@@ -454,6 +457,17 @@ namespace PrototipoMove.Environment.Editor
             {
                 initialStateProp.enumValueIndex = (int)GameState.Gameplay;
                 contextSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // --- Official GameplayCamera.prefab (ThirdPersonCamera + Config + Layer Cull Distances) ---
+            var cameraRoot = new GameObject("--- CAMERA ---");
+            GameObject camInstance = null;
+            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GameplayCameraPrefabPath);
+            if (camPrefab != null)
+            {
+                camInstance = (GameObject)PrefabUtility.InstantiatePrefab(camPrefab, scene);
+                camInstance.name = "Main Camera";
+                camInstance.transform.SetParent(cameraRoot.transform, true);
             }
 
             // --- 50x50m Terrain centered at (-25, 0, -25) on Layer 6 (Environment) for Camera & Player collision ---
@@ -476,14 +490,14 @@ namespace PrototipoMove.Environment.Editor
             terrain.Flush();
 
             // --- Scale & Palette Reference Characters (Playable Player + PF_Horse_Arabian) ---
-            var refRoot = new GameObject("--- GAMEPLAY_AND_REFERENCES ---");
+            var gameplayRoot = new GameObject("--- GAMEPLAY ---");
 
             GameObject playerInstance = null;
             GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
             if (playerPrefab != null)
             {
                 playerInstance = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
-                playerInstance.transform.SetParent(refRoot.transform, true);
+                playerInstance.transform.SetParent(gameplayRoot.transform, true);
                 Vector3 playerPos = SampleTerrainPos(terrain, -1.1f, 0.8f);
                 playerInstance.transform.position = playerPos;
                 playerInstance.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
@@ -493,25 +507,15 @@ namespace PrototipoMove.Environment.Editor
             if (horsePrefab != null)
             {
                 var horseInstance = (GameObject)PrefabUtility.InstantiatePrefab(horsePrefab, scene);
-                horseInstance.transform.SetParent(refRoot.transform, true);
+                horseInstance.transform.SetParent(gameplayRoot.transform, true);
                 Vector3 horsePos = SampleTerrainPos(terrain, 1.8f, 2.2f);
                 horseInstance.transform.position = horsePos;
                 horseInstance.transform.rotation = Quaternion.Euler(0f, 212f, 0f);
             }
 
-            // --- WindPreviewTester (Strength = 0 by default) ---
-            var windTesterGo = new GameObject("WindPreviewTester (LookDev Only - Default OFF)");
-            windTesterGo.transform.SetParent(envRoot.transform, false);
-            windTesterGo.transform.position = SampleTerrainPos(terrain, 0f, 0f);
-            windTesterGo.AddComponent<WindPreviewTester>();
-
-            // --- Official GameplayCamera.prefab (ThirdPersonCamera + Config + Layer Cull Distances) ---
-            GameObject camInstance = null;
-            GameObject camPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(GameplayCameraPrefabPath);
-            if (camPrefab != null)
+            // Frame Main Camera cleanly behind Player now that terrain height is known.
+            if (camInstance != null)
             {
-                camInstance = (GameObject)PrefabUtility.InstantiatePrefab(camPrefab, scene);
-                camInstance.name = "Main Camera";
                 Vector3 camPos = SampleTerrainPos(terrain, -1.1f, -2.6f) + Vector3.up * 1.9f;
                 camInstance.transform.position = camPos;
                 camInstance.transform.rotation = Quaternion.Euler(10f, 0f, 0f);
@@ -529,13 +533,22 @@ namespace PrototipoMove.Environment.Editor
                 }
             }
 
-            // --- Lightweight 60 FPS Rain VFX Rig + WeatherPreviewTester (Default = Dry) ---
-            var weatherRoot = new GameObject("--- WEATHER_LOOKDEV ---");
-            RainVfxFollower rainFollower = CreateRainVfxRig(
-                weatherRoot.transform,
-                camInstance != null ? camInstance.transform : (playerInstance != null ? playerInstance.transform : null),
-                rainStreakMat,
-                rainSplashMat);
+            // --- Reusable Weather & Wind Root (PF_RainVfxRig.prefab + Look-Dev Testers defaulted to Dry/OFF) ---
+            var weatherRoot = new GameObject("--- WEATHER ---");
+            GameObject rainRigPrefab = EnsureRainVfxRigPrefab(rainStreakMat, rainSplashMat);
+            var rainRigInstance = (GameObject)PrefabUtility.InstantiatePrefab(rainRigPrefab, scene);
+            rainRigInstance.transform.SetParent(weatherRoot.transform, false);
+            var rainFollower = rainRigInstance.GetComponent<RainVfxFollower>();
+            if (rainFollower != null)
+            {
+                var followerSo = new SerializedObject(rainFollower);
+                SerializedProperty fallbackProp = followerSo.FindProperty("fallbackTarget");
+                if (fallbackProp != null && camInstance != null)
+                {
+                    fallbackProp.objectReferenceValue = camInstance.transform;
+                    followerSo.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
 
             var weatherTesterGo = new GameObject("WeatherPreviewTester (LookDev Only - Default DRY)");
             weatherTesterGo.transform.SetParent(weatherRoot.transform, false);
@@ -543,99 +556,107 @@ namespace PrototipoMove.Environment.Editor
             var weatherTester = weatherTesterGo.AddComponent<WeatherPreviewTester>();
             weatherTester.ConfigureReferences(dirLight, rainFollower);
 
+            var windTesterGo = new GameObject("WindPreviewTester (LookDev Only - Default OFF)");
+            windTesterGo.transform.SetParent(weatherRoot.transform, false);
+            windTesterGo.transform.position = SampleTerrainPos(terrain, 0f, 0f);
+            windTesterGo.AddComponent<WindPreviewTester>();
+
             EditorSceneManager.SaveScene(scene, LookDevScenePath);
         }
 
-        private static RainVfxFollower CreateRainVfxRig(
-            Transform parent,
-            Transform fallbackAnchor,
-            Material streakMat,
-            Material splashMat)
+        private static GameObject EnsureRainVfxRigPrefab(Material streakMat, Material splashMat)
         {
-            var rigGo = new GameObject("RainVfxRig (60FPS Camera Follower)");
-            rigGo.transform.SetParent(parent, false);
+            var rigGo = new GameObject("PF_RainVfxRig");
             rigGo.transform.position = new Vector3(0f, 11f, 2f);
 
-            // 1. Rain Streaks ParticleSystem (tight camera box, stretched soft streaks)
-            var streaksGo = new GameObject("PS_RainStreaks");
-            streaksGo.transform.SetParent(rigGo.transform, false);
-            var streaksPs = streaksGo.AddComponent<ParticleSystem>();
+            try
+            {
+                // 1. Rain Streaks ParticleSystem (tight camera box, stretched soft streaks)
+                var streaksGo = new GameObject("PS_RainStreaks");
+                streaksGo.transform.SetParent(rigGo.transform, false);
+                var streaksPs = streaksGo.AddComponent<ParticleSystem>();
 
-            var mainS = streaksPs.main;
-            mainS.playOnAwake = false;
-            mainS.loop = true;
-            mainS.simulationSpace = ParticleSystemSimulationSpace.World;
-            mainS.maxParticles = 600;
-            mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.05f);
-            mainS.startSpeed = new ParticleSystem.MinMaxCurve(14.5f, 18.5f);
-            mainS.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.036f);
-            mainS.startColor = new Color(0.76f, 0.83f, 0.90f, 0.34f);
-            mainS.gravityModifier = 0.25f;
+                var mainS = streaksPs.main;
+                mainS.playOnAwake = false;
+                mainS.loop = true;
+                mainS.simulationSpace = ParticleSystemSimulationSpace.World;
+                mainS.maxParticles = 600;
+                mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.05f);
+                mainS.startSpeed = new ParticleSystem.MinMaxCurve(14.5f, 18.5f);
+                mainS.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.036f);
+                mainS.startColor = new Color(0.76f, 0.83f, 0.90f, 0.34f);
+                mainS.gravityModifier = 0.25f;
 
-            var emissionS = streaksPs.emission;
-            emissionS.enabled = false;
-            emissionS.rateOverTime = 0f;
+                var emissionS = streaksPs.emission;
+                emissionS.enabled = false;
+                emissionS.rateOverTime = 0f;
 
-            var shapeS = streaksPs.shape;
-            shapeS.enabled = true;
-            shapeS.shapeType = ParticleSystemShapeType.Box;
-            shapeS.scale = new Vector3(18f, 1.5f, 18f);
-            shapeS.rotation = new Vector3(90f, 0f, 0f); // Emit straight downward (-Y)
+                var shapeS = streaksPs.shape;
+                shapeS.enabled = true;
+                shapeS.shapeType = ParticleSystemShapeType.Box;
+                shapeS.scale = new Vector3(18f, 1.5f, 18f);
+                shapeS.rotation = new Vector3(90f, 0f, 0f); // Emit straight downward (-Y)
 
-            var rendererS = streaksGo.GetComponent<ParticleSystemRenderer>();
-            rendererS.renderMode = ParticleSystemRenderMode.Stretch;
-            rendererS.velocityScale = 0.045f;
-            rendererS.lengthScale = 3.2f;
-            rendererS.shadowCastingMode = ShadowCastingMode.Off;
-            rendererS.receiveShadows = false;
-            rendererS.sharedMaterial = streakMat;
+                var rendererS = streaksGo.GetComponent<ParticleSystemRenderer>();
+                rendererS.renderMode = ParticleSystemRenderMode.Stretch;
+                rendererS.velocityScale = 0.045f;
+                rendererS.lengthScale = 3.2f;
+                rendererS.shadowCastingMode = ShadowCastingMode.Off;
+                rendererS.receiveShadows = false;
+                rendererS.sharedMaterial = streakMat;
 
-            // 2. Ground Splash Puffs (zero physics collision overhead — follows terrain height)
-            var splashGo = new GameObject("PS_RainSplashes");
-            splashGo.transform.SetParent(rigGo.transform, false);
-            var splashPs = splashGo.AddComponent<ParticleSystem>();
+                // 2. Ground Splash Puffs (zero physics collision overhead — follows terrain height)
+                var splashGo = new GameObject("PS_RainSplashes");
+                splashGo.transform.SetParent(rigGo.transform, false);
+                var splashPs = splashGo.AddComponent<ParticleSystem>();
 
-            var mainG = splashPs.main;
-            mainG.playOnAwake = false;
-            mainG.loop = true;
-            mainG.simulationSpace = ParticleSystemSimulationSpace.World;
-            mainG.maxParticles = 140;
-            mainG.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.26f);
-            mainG.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
-            mainG.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.17f);
-            mainG.startColor = new Color(0.78f, 0.84f, 0.90f, 0.28f);
+                var mainG = splashPs.main;
+                mainG.playOnAwake = false;
+                mainG.loop = true;
+                mainG.simulationSpace = ParticleSystemSimulationSpace.World;
+                mainG.maxParticles = 140;
+                mainG.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.26f);
+                mainG.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+                mainG.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.17f);
+                mainG.startColor = new Color(0.78f, 0.84f, 0.90f, 0.28f);
 
-            var emissionG = splashPs.emission;
-            emissionG.enabled = false;
-            emissionG.rateOverTime = 0f;
+                var emissionG = splashPs.emission;
+                emissionG.enabled = false;
+                emissionG.rateOverTime = 0f;
 
-            var shapeG = splashPs.shape;
-            shapeG.enabled = true;
-            shapeG.shapeType = ParticleSystemShapeType.Box;
-            shapeG.scale = new Vector3(14f, 0.1f, 14f);
-            shapeG.rotation = new Vector3(-90f, 0f, 0f); // Slight upward puff
+                var shapeG = splashPs.shape;
+                shapeG.enabled = true;
+                shapeG.shapeType = ParticleSystemShapeType.Box;
+                shapeG.scale = new Vector3(14f, 0.1f, 14f);
+                shapeG.rotation = new Vector3(-90f, 0f, 0f); // Slight upward puff
 
-            var sizeOverLife = splashPs.sizeOverLifetime;
-            sizeOverLife.enabled = true;
-            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.25f, 1f, 1.15f));
+                var sizeOverLife = splashPs.sizeOverLifetime;
+                sizeOverLife.enabled = true;
+                sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.25f, 1f, 1.15f));
 
-            var colorOverLife = splashPs.colorOverLifetime;
-            colorOverLife.enabled = true;
-            var grad = new Gradient();
-            grad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
-            colorOverLife.color = grad;
+                var colorOverLife = splashPs.colorOverLifetime;
+                colorOverLife.enabled = true;
+                var grad = new Gradient();
+                grad.SetKeys(
+                    new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
+                colorOverLife.color = grad;
 
-            var rendererG = splashGo.GetComponent<ParticleSystemRenderer>();
-            rendererG.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
-            rendererG.shadowCastingMode = ShadowCastingMode.Off;
-            rendererG.receiveShadows = false;
-            rendererG.sharedMaterial = splashMat;
+                var rendererG = splashGo.GetComponent<ParticleSystemRenderer>();
+                rendererG.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
+                rendererG.shadowCastingMode = ShadowCastingMode.Off;
+                rendererG.receiveShadows = false;
+                rendererG.sharedMaterial = splashMat;
 
-            var follower = rigGo.AddComponent<RainVfxFollower>();
-            follower.ConfigureReferences(streaksPs, splashPs, fallbackAnchor);
-            return follower;
+                var follower = rigGo.AddComponent<RainVfxFollower>();
+                follower.ConfigureReferences(streaksPs, splashPs, null);
+
+                return PrefabUtility.SaveAsPrefabAsset(rigGo, RainRigPrefabPath);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(rigGo);
+            }
         }
 
         private static void EnsureRainVfxAssets(out Material streakMat, out Material splashMat)
