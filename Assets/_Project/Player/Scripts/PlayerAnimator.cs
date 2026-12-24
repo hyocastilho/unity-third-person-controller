@@ -2,34 +2,63 @@ using UnityEngine;
 
 namespace PrototipoMove.Player
 {
+    /// <summary>
+    /// Interface entre a PlayerStateMachine e o Mecanim (3 Layers: Base, UpperBody, CombatAction).
+    /// Controla pesos de camada e transições via CrossFadeInFixedTime sem conflitos de AnyState.
+    /// </summary>
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(PlayerMovement))]
     public class PlayerAnimator : MonoBehaviour
     {
+        public const int BaseLayerIndex = 0;
+        public const int UpperBodyLayerIndex = 1;
+        public const int CombatActionLayerIndex = 2;
+
+        public static readonly int LocomotionStateHash = Animator.StringToHash("Locomotion");
+        public static readonly int IdleLookAroundStateHash = Animator.StringToHash("Idle_LookAround");
+        public static readonly int IdleStateHash = Animator.StringToHash("Idle");
+        public static readonly int JumpStateHash = Animator.StringToHash("Jump");
+        public static readonly int DeathStateHash = Animator.StringToHash("Death");
+        public static readonly int EmptyStateHash = Animator.StringToHash("Empty");
+        public static readonly int DrawSwordStateHash = Animator.StringToHash("DrawSword");
+        public static readonly int QuickAttackStateHash = Animator.StringToHash("QuickDrawAttack");
+        public static readonly int ComboAttackStateHash = Animator.StringToHash("ComboAttack");
+
+        private static readonly int AnimSpeedHash = Animator.StringToHash("AnimSpeed");
+        private static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
+
         [Header("Referências")]
         [SerializeField] private Animator animator;
 
-        [Header("Velocidade da Animação")]
+        [Header("Velocidade e Blend")]
         [SerializeField] private float walkAnimSpeed = 1f;
-        [SerializeField] private float sprintAnimSpeed = 1.4f;
+        [SerializeField] private float sprintAnimSpeed = 1.25f;
         [SerializeField] private float speedBlendRate = 10f;
+        [SerializeField] private float layerWeightBlendSpeed = 14f;
 
-        [Header("Estabilização de Estado")]
-        [SerializeField, Min(0f)] private float airborneGraceTime = 0.12f;
+        [Header("Inatividade (Idle -> Look Around)")]
+        [SerializeField, Min(2f)] private float inactivityLookAroundDelay = 7f;
+        [SerializeField, Min(1f)] private float lookAroundClipDuration = 6.33f;
 
-        private CharacterController controller;
-        private PlayerMovement movement;
-        private PlayerVitals vitals;
-        private float currentAnimSpeed = 1f;
-        private float airborneTimer;
+        public float InactivityLookAroundDelay => inactivityLookAroundDelay;
+        public float LookAroundClipDuration => lookAroundClipDuration;
 
-        private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
-        private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
-        private static readonly int AnimSpeedHash = Animator.StringToHash("AnimSpeed");
-        private static readonly int IsDeadHash = Animator.StringToHash("IsDead");
-        private static readonly int IsWeaponDrawnHash = Animator.StringToHash("IsWeaponDrawn");
-        private static readonly int DrawSwordHash = Animator.StringToHash("DrawSword");
-        private static readonly int QuickDrawAttackHash = Animator.StringToHash("QuickDrawAttack");
+        private PlayerMovement _movement;
+        private bool _drivenByStateMachine;
+        private float _currentAnimSpeed = 1f;
+        private float _targetUpperWeight;
+        private float _targetActionWeight;
+
+        public Animator ActiveAnimator => animator;
+
+        private void Awake()
+        {
+            _movement = GetComponent<PlayerMovement>();
+            if (animator == null)
+                animator = GetComponentInChildren<Animator>();
+        }
+
+        public void SetDrivenByStateMachine(bool driven) => _drivenByStateMachine = driven;
 
         public void SetAnimator(Animator newAnimator)
         {
@@ -37,69 +66,143 @@ namespace PrototipoMove.Player
                 animator = newAnimator;
         }
 
-        public void SetWeaponDrawn(bool isDrawn)
+        public void SetApplyRootMotion(bool enabled)
         {
             if (animator != null)
-                animator.SetBool(IsWeaponDrawnHash, isDrawn);
+                animator.applyRootMotion = enabled;
         }
 
-        public void TriggerDrawSword()
+        public void PlayLocomotion(bool isArmed)
         {
-            if (animator != null)
-                animator.SetTrigger(DrawSwordHash);
+            if (animator == null) return;
+            int targetHash = animator.HasState(BaseLayerIndex, LocomotionStateHash)
+                ? LocomotionStateHash
+                : IdleStateHash;
+            animator.CrossFadeInFixedTime(targetHash, 0.12f, BaseLayerIndex);
         }
 
-        public void TriggerQuickDrawAttack()
+        public void PlayBaseState(int stateHash, float fadeDuration = 0.1f, float normalizedTimeOffset = 0f)
         {
-            if (animator != null)
-                animator.SetTrigger(QuickDrawAttackHash);
-        }
-
-        private void Awake()
-        {
-            controller = GetComponent<CharacterController>();
-            movement = GetComponent<PlayerMovement>();
-            vitals = GetComponent<PlayerVitals>();
-
-            if (animator == null)
+            if (animator == null) return;
+            if (animator.HasState(BaseLayerIndex, stateHash))
             {
-                animator = GetComponentInChildren<Animator>();
+                if (normalizedTimeOffset > 0f)
+                    animator.CrossFade(stateHash, fadeDuration, BaseLayerIndex, normalizedTimeOffset);
+                else
+                    animator.CrossFadeInFixedTime(stateHash, fadeDuration, BaseLayerIndex);
             }
+        }
+
+        public void PlayUpperBodyState(int stateHash, float fadeDuration = 0.08f)
+        {
+            if (animator == null) return;
+            if (animator.layerCount > UpperBodyLayerIndex && animator.HasState(UpperBodyLayerIndex, stateHash))
+            {
+                _targetUpperWeight = 1f;
+                animator.SetLayerWeight(UpperBodyLayerIndex, 1f);
+                animator.CrossFadeInFixedTime(stateHash, fadeDuration, UpperBodyLayerIndex);
+            }
+            else if (animator.HasState(BaseLayerIndex, stateHash))
+            {
+                animator.CrossFadeInFixedTime(stateHash, fadeDuration, BaseLayerIndex);
+            }
+        }
+
+        public void ClearUpperBodyLayer()
+        {
+            _targetUpperWeight = 0f;
+            if (animator != null && animator.layerCount > UpperBodyLayerIndex && animator.HasState(UpperBodyLayerIndex, EmptyStateHash))
+            {
+                animator.CrossFadeInFixedTime(EmptyStateHash, 0.12f, UpperBodyLayerIndex);
+            }
+        }
+
+        public void PlayActionState(int stateHash, float fadeDuration = 0.06f, float normalizedTimeOffset = 0f)
+        {
+            if (animator == null) return;
+            if (animator.layerCount > CombatActionLayerIndex && animator.HasState(CombatActionLayerIndex, stateHash))
+            {
+                _targetActionWeight = 1f;
+                animator.SetLayerWeight(CombatActionLayerIndex, 1f);
+                if (normalizedTimeOffset > 0f)
+                    animator.CrossFade(stateHash, fadeDuration, CombatActionLayerIndex, normalizedTimeOffset);
+                else
+                    animator.CrossFadeInFixedTime(stateHash, fadeDuration, CombatActionLayerIndex);
+            }
+            else if (animator.HasState(BaseLayerIndex, stateHash))
+            {
+                if (normalizedTimeOffset > 0f)
+                    animator.CrossFade(stateHash, fadeDuration, BaseLayerIndex, normalizedTimeOffset);
+                else
+                    animator.CrossFadeInFixedTime(stateHash, fadeDuration, BaseLayerIndex);
+            }
+        }
+
+        public void ClearActionLayer()
+        {
+            _targetActionWeight = 0f;
+            if (animator != null && animator.layerCount > CombatActionLayerIndex && animator.HasState(CombatActionLayerIndex, EmptyStateHash))
+            {
+                animator.CrossFadeInFixedTime(EmptyStateHash, 0.12f, CombatActionLayerIndex);
+            }
+        }
+
+        public void ForceClearOverlayLayers()
+        {
+            _targetUpperWeight = 0f;
+            _targetActionWeight = 0f;
+
+            if (animator == null) return;
+
+            if (animator.layerCount > UpperBodyLayerIndex)
+            {
+                animator.SetLayerWeight(UpperBodyLayerIndex, 0f);
+                if (animator.HasState(UpperBodyLayerIndex, EmptyStateHash))
+                    animator.Play(EmptyStateHash, UpperBodyLayerIndex, 0f);
+            }
+
+            if (animator.layerCount > CombatActionLayerIndex)
+            {
+                animator.SetLayerWeight(CombatActionLayerIndex, 0f);
+                if (animator.HasState(CombatActionLayerIndex, EmptyStateHash))
+                    animator.Play(EmptyStateHash, CombatActionLayerIndex, 0f);
+            }
+        }
+
+        public void UpdateLocomotionParams(float normalizedSpeed, bool isArmed, bool isGrounded, bool isDead)
+        {
+            if (animator == null || Time.deltaTime <= 0f) return;
+
+            animator.SetFloat(MoveSpeedHash, normalizedSpeed, 0.08f, Time.deltaTime);
+
+            float targetSpeed = (_movement != null && _movement.IsSprinting) ? sprintAnimSpeed : walkAnimSpeed;
+            float blend = 1f - Mathf.Exp(-speedBlendRate * Time.deltaTime);
+            _currentAnimSpeed = Mathf.Lerp(_currentAnimSpeed, targetSpeed, blend);
+            animator.SetFloat(AnimSpeedHash, _currentAnimSpeed);
+
+            BlendLayerWeight(UpperBodyLayerIndex, _targetUpperWeight);
+            BlendLayerWeight(CombatActionLayerIndex, _targetActionWeight);
         }
 
         private void Update()
         {
-            if (animator == null || Time.deltaTime <= 0f) return;
-
-            bool isDead = vitals != null && vitals.IsDead;
-            animator.SetBool(IsDeadHash, isDead);
-
-            if (isDead)
-            {
-                animator.SetBool(IsMovingHash, false);
-                animator.SetBool(IsGroundedHash, controller.isGrounded);
+            if (_drivenByStateMachine || animator == null || Time.deltaTime <= 0f)
                 return;
-            }
 
-            if (controller.isGrounded)
-            {
-                airborneTimer = 0f;
-            }
-            else
-            {
-                airborneTimer += Time.deltaTime;
-            }
+            UpdateLocomotionParams(_movement.NormalizedSpeed, false, _movement.IsGroundedStable, false);
+        }
 
-            bool animGrounded = controller.isGrounded || (!movement.IsAirborneFromJump && airborneTimer < airborneGraceTime);
-            bool isMoving = movement.HorizontalSpeed > 0.1f;
+        private void BlendLayerWeight(int layerIndex, float targetWeight)
+        {
+            if (animator.layerCount <= layerIndex)
+                return;
 
-            float targetAnimSpeed = movement.IsSprinting ? sprintAnimSpeed : walkAnimSpeed;
-            float blend = 1f - Mathf.Exp(-speedBlendRate * Time.deltaTime);
-            currentAnimSpeed = Mathf.Lerp(currentAnimSpeed, targetAnimSpeed, blend);
+            float current = animator.GetLayerWeight(layerIndex);
+            if (Mathf.Approximately(current, targetWeight))
+                return;
 
-            animator.SetBool(IsMovingHash, isMoving);
-            animator.SetBool(IsGroundedHash, animGrounded);
-            animator.SetFloat(AnimSpeedHash, currentAnimSpeed);
+            float next = Mathf.MoveTowards(current, targetWeight, layerWeightBlendSpeed * Time.deltaTime);
+            animator.SetLayerWeight(layerIndex, next);
         }
     }
 }

@@ -1,5 +1,67 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3943025828222597816
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3812330970724034716}
+  m_Layer: 7
+  m_Name: BladeBase
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3812330970724034716
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3943025828222597816}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0.15}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3272180938436162001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5331266608220665094
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1553286114855355992}
+  m_Layer: 7
+  m_Name: BladeTip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1553286114855355992
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5331266608220665094}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0.98}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3272180938436162001}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &3090496595108025914
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -58,6 +120,47 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4ee0dd0bb1823cb40809d8966ba2bdde, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3812330970724034716}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4ee0dd0bb1823cb40809d8966ba2bdde, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1553286114855355992}
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4ee0dd0bb1823cb40809d8966ba2bdde, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6245562836086579577}
   m_SourcePrefab: {fileID: 100100000, guid: 4ee0dd0bb1823cb40809d8966ba2bdde, type: 3}
+--- !u!1 &2747986968334494571 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4ee0dd0bb1823cb40809d8966ba2bdde, type: 3}
+  m_PrefabInstance: {fileID: 3090496595108025914}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6245562836086579577
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2747986968334494571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc70016698251af4fb7b68fc1b92c11a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PrototipoMove.Player::PrototipoMove.Player.MeleeHitboxSensor
+  bladeBase: {fileID: 3812330970724034716}
+  bladeTip: {fileID: 1553286114855355992}
+  sweepRadius: 0.08
+  targetLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  obstructionLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  baseDamage: 25
+--- !u!4 &3272180938436162001 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4ee0dd0bb1823cb40809d8966ba2bdde, type: 3}
+  m_PrefabInstance: {fileID: 3090496595108025914}
+  m_PrefabAsset: {fileID: 0}

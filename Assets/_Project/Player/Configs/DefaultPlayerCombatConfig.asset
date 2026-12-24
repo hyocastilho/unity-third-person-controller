@@ -17,7 +17,46 @@ MonoBehaviour:
   hideWeaponWhenSheathed: 1
   showScabbardOnHip: 0
   drawSwordCooldown: 0.75
-  quickDrawAttackCooldown: 0.85
+  quickDrawAttackCooldown: 0.9
   drawEquipFallbackDelay: 0.22
   sheatheFallbackDelay: 0.25
   quickAttackEquipFallbackDelay: 0.1
+  enemyLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  combatAwarenessRadius: 8.5
+  combatExitDelay: 3.5
+  quickDrawEngageRange: 3.8
+  maxVerticalEngageDiff: 1.6
+  sensorEyeHeight: 1.05
+  comboSteps:
+  - stateName: ComboAttack
+    duration: 1.05
+    normalizedStart: 0
+    continueSameStateContinuously: 0
+    hitWindowStartRatio: 0.22
+    hitWindowEndRatio: 0.62
+    comboBufferStartRatio: 0.35
+    forwardStepSpeed: 1.35
+    fadeDuration: 0.06
+  - stateName: ComboAttack
+    duration: 1.1
+    normalizedStart: 0.32
+    continueSameStateContinuously: 1
+    hitWindowStartRatio: 0.22
+    hitWindowEndRatio: 0.68
+    comboBufferStartRatio: 0.35
+    forwardStepSpeed: 1.45
+    fadeDuration: 0.06
+  - stateName: ComboAttack
+    duration: 1.3
+    normalizedStart: 0.65
+    continueSameStateContinuously: 1
+    hitWindowStartRatio: 0.25
+    hitWindowEndRatio: 0.72
+    comboBufferStartRatio: 0.5
+    forwardStepSpeed: 1.6
+    fadeDuration: 0.06

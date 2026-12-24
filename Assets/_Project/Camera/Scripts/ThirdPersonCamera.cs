@@ -94,6 +94,8 @@ namespace PrototipoMove.Camera
             if (cam != null)
             {
                 baseFov = cam.fieldOfView;
+                if (GetComponent<CameraLayerCullDistances>() == null)
+                    gameObject.AddComponent<CameraLayerCullDistances>();
             }
 
             if (target == null && ActivePlayerRegistry.Current != null)

@@ -73,6 +73,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Enemies.TestEnemyController
   config: {fileID: 11400000, guid: 36af47834b6908e4d9b187be7e973412, type: 2}
   animator: {fileID: 8406389214150291360}
+  maxHealth: 100
+  minCombatSeparation: 1.25
+  hardBodySeparation: 1.05
+  hitStaggerDuration: 0.28
+  hitKnockbackSpeed: 3.4
 --- !u!1001 &115115961042029584
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -81,6 +86,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4756917872876476405}
     m_Modifications:
+    - target: {fileID: 573555845558679307, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 751762560753533056, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -125,12 +134,68 @@ PrefabInstance:
       propertyPath: m_Name
       value: Hero_Rock
       objectReference: {fileID: 0}
+    - target: {fileID: 759452852102356679, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 916789656665434738, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1587885444814833136, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2182759624715692894, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_IsTrigger
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2305193780474044514, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2360376629375274009, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5210741362023252613, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5320789590815596505, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6253809853335150344, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6460700636202800942, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7430845759072930900, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8082219610836871983, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Layer
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8437526657237393697, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8444679385469494192, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 5940ddbef57a7f94bae0b73e34606cf5, type: 2}
     - target: {fileID: 8444679385469494192, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
       propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8688260267223126479, guid: 94666c70f395f7a4fb367b07c0557373, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []

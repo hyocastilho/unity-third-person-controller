@@ -16,7 +16,7 @@ MonoBehaviour:
   rotationSpeed: 8
   gravity: -22
   detectionRange: 4.5
-  leashRange: 2
+  leashRange: 6.5
   attackRange: 2
   attackHitRangeBuffer: 0.25
   obstacleLayers:

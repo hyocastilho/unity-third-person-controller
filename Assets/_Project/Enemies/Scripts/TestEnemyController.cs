@@ -4,41 +4,65 @@ using UnityEngine;
 namespace PrototipoMove.Enemies
 {
     /// <summary>
-    /// Controlador enxuto de inimigo de teste (Idle, Chase, Attack, ReturnHome) integrado ao GameState e IDamageable.
+    /// Controlador de inimigo integrado ao GameState e IDamageable,
+    /// com espaçamento corporal anti-atravessamento (Personal Space) e reação física a golpes (Hit Stagger / Knockback).
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class TestEnemyController : MonoBehaviour
+    public class TestEnemyController : MonoBehaviour, IDamageable
     {
         private enum EnemyState
         {
             Idle,
             Chase,
             Attack,
-            ReturnHome
+            Stagger,
+            ReturnHome,
+            Dead
         }
 
         [Header("Configuração e Referências")]
         [SerializeField] private EnemyConfig config;
         [SerializeField] private Animator animator;
+        [SerializeField, Min(1)] private int maxHealth = 100;
+
+        [Header("Espaçamento Corporal e Impacto")]
+        [SerializeField, Min(0.85f)] private float minCombatSeparation = 1.25f;
+        [SerializeField, Min(0.75f)] private float hardBodySeparation = 1.05f;
+        [SerializeField, Min(0.05f)] private float hitStaggerDuration = 0.28f;
+        [SerializeField, Min(0f)] private float hitKnockbackSpeed = 3.4f;
 
         private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
         private static readonly int AttackHash = Animator.StringToHash("Attack");
+        private static readonly int IdleStateHash = Animator.StringToHash("Idle");
+        private static readonly int DeathStateHash = Animator.StringToHash("Death");
 
         private CharacterController _controller;
         private Vector3 _homePosition;
         private Quaternion _homeRotation;
         private Vector3 _verticalVelocity;
+        private Vector3 _knockbackVelocity;
         private EnemyState _state = EnemyState.Idle;
+        private int _currentHealth;
         private float _attackCooldownTimer;
         private float _attackTimer;
+        private float _staggerTimer;
+        private float _deathTimer;
         private float _timeSinceLastSight;
         private bool _hasDealtDamageThisSwing;
 
+        public bool IsDead => _currentHealth <= 0;
+
         private void Awake()
         {
+            _currentHealth = maxHealth;
             _controller = GetComponent<CharacterController>();
             if (animator == null)
                 animator = GetComponentInChildren<Animator>();
+            if (animator != null)
+            {
+                animator.applyRootMotion = false;
+                animator.fireEvents = false;
+            }
         }
 
         private void Start()
@@ -47,16 +71,85 @@ namespace PrototipoMove.Enemies
             _homeRotation = transform.rotation;
         }
 
+        public void ApplyDamage(int amount)
+        {
+            if (amount <= 0 || IsDead)
+                return;
+
+            _currentHealth = Mathf.Max(0, _currentHealth - amount);
+            if (_currentHealth <= 0)
+            {
+                _state = EnemyState.Dead;
+                _deathTimer = 0f;
+                SetMovingAnim(false);
+                if (_controller != null)
+                    _controller.enabled = false;
+
+                if (animator != null)
+                {
+                    animator.ResetTrigger(AttackHash);
+                    if (animator.HasState(0, DeathStateHash))
+                        animator.CrossFadeInFixedTime(DeathStateHash, 0.1f, 0);
+                }
+                return;
+            }
+
+            // Hit Stagger + Knockback para feedback imediato de impacto
+            _state = EnemyState.Stagger;
+            _staggerTimer = hitStaggerDuration;
+            _hasDealtDamageThisSwing = true;
+            _attackCooldownTimer = Mathf.Max(_attackCooldownTimer, 0.45f);
+
+            if (animator != null)
+            {
+                animator.ResetTrigger(AttackHash);
+                animator.SetBool(IsMovingHash, false);
+                if (animator.HasState(0, IdleStateHash))
+                    animator.CrossFadeInFixedTime(IdleStateHash, 0.1f, 0);
+            }
+
+            IPlayerVitalsProvider player = ActivePlayerRegistry.Current;
+            if (player != null)
+            {
+                Vector3 away = transform.position - player.Transform.position;
+                away.y = 0f;
+                _knockbackVelocity = (away.sqrMagnitude > 0.001f ? away.normalized : -transform.forward) * hitKnockbackSpeed;
+            }
+            else
+            {
+                _knockbackVelocity = -transform.forward * hitKnockbackSpeed;
+            }
+        }
+
         private void Update()
         {
             if (Time.deltaTime <= 0f || config == null)
                 return;
+
+            if (IsDead)
+            {
+                if (config.DeathDespawnDelay > 0f)
+                {
+                    _deathTimer += Time.deltaTime;
+                    if (_deathTimer >= config.DeathDespawnDelay)
+                        gameObject.SetActive(false);
+                }
+                return;
+            }
 
             GameCore core = GameCore.Instance;
             if (core != null && core.GameState != null && core.GameState.CurrentState != GameState.Gameplay)
             {
                 SetMovingAnim(false);
                 return;
+            }
+
+            // Garante que a malha filha nunca acumule offset local fora do CharacterController
+            if (animator != null && animator.transform != transform)
+            {
+                Vector3 localPos = animator.transform.localPosition;
+                if (localPos.x != 0f || localPos.z != 0f)
+                    animator.transform.localPosition = new Vector3(0f, localPos.y, 0f);
             }
 
             _attackCooldownTimer = Mathf.Max(0f, _attackCooldownTimer - Time.deltaTime);
@@ -66,11 +159,24 @@ namespace PrototipoMove.Enemies
 
             ApplyGravity();
             _controller.Move((horizontalMove + _verticalVelocity) * Time.deltaTime);
-            SetMovingAnim(horizontalMove.sqrMagnitude > 0.01f);
+
+            bool animMoving = _state != EnemyState.Stagger && _state != EnemyState.Attack && horizontalMove.sqrMagnitude > 0.04f;
+            SetMovingAnim(animMoving);
         }
 
         private Vector3 EvaluateStateAndMovement(IPlayerVitalsProvider target)
         {
+            if (_state == EnemyState.Stagger)
+            {
+                _staggerTimer -= Time.deltaTime;
+                _knockbackVelocity = Vector3.Lerp(_knockbackVelocity, Vector3.zero, 1f - Mathf.Exp(-10f * Time.deltaTime));
+                if (_staggerTimer <= 0f)
+                {
+                    _state = (target != null && !target.IsDead) ? EnemyState.Chase : EnemyState.ReturnHome;
+                }
+                return _knockbackVelocity;
+            }
+
             if (_state == EnemyState.Attack)
                 return UpdateAttackState(target);
 
@@ -132,26 +238,24 @@ namespace PrototipoMove.Enemies
 
             Vector3 toTarget = target.Transform.position - transform.position;
             toTarget.y = 0f;
+            Vector3 dirToTarget = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : transform.forward;
+            RotateTowardsDirection(dirToTarget);
+
+            float stopDist = Mathf.Max(minCombatSeparation, config.AttackRange * 0.85f);
 
             if (distToTarget <= config.AttackRange)
             {
-                RotateTowardsDirection(toTarget);
-
-                if (HasSightToTarget(target, config.MaxAttackHeightDiff))
+                if (HasSightToTarget(target, config.MaxAttackHeightDiff) && _attackCooldownTimer <= 0f)
                 {
-                    if (_attackCooldownTimer <= 0f)
-                        BeginAttack();
+                    BeginAttack();
                 }
-
                 return Vector3.zero;
             }
 
-            if (toTarget.sqrMagnitude <= 0.0001f)
+            if (distToTarget <= stopDist)
                 return Vector3.zero;
 
-            Vector3 moveDir = toTarget.normalized;
-            RotateTowardsDirection(moveDir);
-            return moveDir * config.MoveSpeed;
+            return dirToTarget * config.MoveSpeed;
         }
 
         private Vector3 UpdateAttackState(IPlayerVitalsProvider target)
@@ -162,7 +266,8 @@ namespace PrototipoMove.Enemies
             {
                 Vector3 toTarget = target.Transform.position - transform.position;
                 toTarget.y = 0f;
-                RotateTowardsDirection(toTarget);
+                if (_attackTimer < config.AttackHitDelay)
+                    RotateTowardsDirection(toTarget);
 
                 if (!_hasDealtDamageThisSwing && _attackTimer >= config.AttackHitDelay)
                 {
@@ -257,9 +362,6 @@ namespace PrototipoMove.Enemies
 
         private bool HasSightToTarget(IPlayerVitalsProvider target, float maxHeightDiff)
         {
-            if (target == null || config == null)
-                return false;
-
             return CombatValidationUtility.HasLineOfSight(
                 transform.position,
                 target.Transform.position,

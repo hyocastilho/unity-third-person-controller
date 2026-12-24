@@ -119,6 +119,10 @@ namespace PrototipoMove.Player
             var weaponHandler = GetComponent<PlayerWeaponHandler>();
             if (weaponHandler != null)
                 weaponHandler.RefreshBindings(ik, skinConfig);
+
+            var rigCtrl = GetComponent<PlayerRigController>();
+            if (rigCtrl != null)
+                rigCtrl.BindToAnimator(anim);
         }
 
         private void EnsureVisualRoot()

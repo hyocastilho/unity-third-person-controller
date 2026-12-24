@@ -13,13 +13,29 @@ namespace PrototipoMove.Player
 
         private GameObject _scabbardInstance;
         private GameObject _weaponInstance;
+        private MeleeHitboxSensor _hitboxSensor;
         private Transform _sheathedSocket;
         private Transform _handSocket;
         private Transform _hipSocket;
 
+        public PlayerCombatConfig Config => config;
         public bool IsWeaponDrawn { get; private set; }
         public Transform HipSocket => _hipSocket;
         public Transform HandSocket => _handSocket;
+        public GameObject WeaponInstance => _weaponInstance;
+
+        public void SetHitboxActive(bool active)
+        {
+            if (_weaponInstance == null) return;
+            if (_hitboxSensor == null)
+                _hitboxSensor = _weaponInstance.GetComponent<MeleeHitboxSensor>();
+
+            if (_hitboxSensor != null)
+            {
+                if (active) _hitboxSensor.BeginSwing();
+                else _hitboxSensor.EndSwing();
+            }
+        }
 
         private void Start()
         {
@@ -70,6 +86,7 @@ namespace PrototipoMove.Player
                     _weaponInstance = Instantiate(config.weaponPrefab, initialParent, false);
                     _weaponInstance.name = config.weaponPrefab.name;
                     _weaponInstance.transform.localScale = Vector3.one;
+                    _hitboxSensor = _weaponInstance.GetComponent<MeleeHitboxSensor>();
                 }
             }
 

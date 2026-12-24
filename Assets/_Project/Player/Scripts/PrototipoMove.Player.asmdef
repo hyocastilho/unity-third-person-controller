@@ -2,7 +2,8 @@
     "name": "PrototipoMove.Player",
     "rootNamespace": "PrototipoMove.Player",
     "references": [
-        "PrototipoMove.Core"
+        "PrototipoMove.Core",
+        "Unity.Animation.Rigging"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

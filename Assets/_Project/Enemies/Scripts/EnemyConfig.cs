@@ -34,6 +34,10 @@ namespace PrototipoMove.Enemies
         [SerializeField, Min(0.05f)] private float attackHitDelay = 0.55f;
         [SerializeField, Min(0.2f)] private float attackDuration = 1.35f;
 
+        [Header("Morte")]
+        [Tooltip("0 = permanece caído no chão permanentemente; > 0 = desativa após o tempo em segundos.")]
+        [SerializeField, Min(0f)] private float deathDespawnDelay = 0f;
+
         public float MoveSpeed => moveSpeed;
         public float RotationSpeed => rotationSpeed;
         public float Gravity => gravity;
@@ -52,6 +56,7 @@ namespace PrototipoMove.Enemies
         public float AttackCooldown => attackCooldown;
         public float AttackHitDelay => attackHitDelay;
         public float AttackDuration => attackDuration;
+        public float DeathDespawnDelay => deathDespawnDelay;
 
         private void OnValidate()
         {
