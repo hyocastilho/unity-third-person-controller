@@ -16,5 +16,5 @@ MonoBehaviour:
   uniformScale: 1
   scabbardHipLocalOffset: {x: -0.14, y: -0.05, z: 0.02}
   scabbardHipLocalEuler: {x: 15, y: 0, z: -10}
-  rightHandWeaponLocalOffset: {x: 0, y: 0, z: 0}
-  rightHandWeaponLocalEuler: {x: 0, y: 0, z: 0}
+  rightHandWeaponLocalOffset: {x: 0.015, y: 0.085, z: 0.025}
+  rightHandWeaponLocalEuler: {x: 85, y: 0, z: -90}

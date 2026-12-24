@@ -29,7 +29,10 @@ namespace PrototipoMove.Player
                 : 0.22f;
 
             Ctx.ClearActionRequests();
-            Ctx.Animator.PlayUpperBodyState(PlayerAnimator.DrawSwordStateHash, 0.08f);
+            if (_targetArmed)
+                Ctx.Animator.PlayUpperBodyState(PlayerAnimator.DrawSwordStateHash, 0.08f, 0f);
+            else
+                Ctx.Animator.PlayUpperBodyState(PlayerAnimator.SheatheSwordStateHash, 0.08f, 1f);
             Ctx.RigController?.SetDrawHandWeight(0.85f, Ctx.WeaponHandler.HipSocket);
         }
 

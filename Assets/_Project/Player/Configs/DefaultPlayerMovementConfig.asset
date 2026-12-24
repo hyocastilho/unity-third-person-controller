@@ -12,13 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 114472f94fa01ec44928e749ccf4c347, type: 3}
   m_Name: DefaultPlayerMovementConfig
   m_EditorClassIdentifier: PrototipoMove.Player::PrototipoMove.Player.PlayerMovementConfig
-  moveSpeed: 5
-  sprintSpeed: 8.5
+  moveSpeed: 2.6
+  sprintSpeed: 6.8
   rotationSpeed: 12
   jumpHeight: 1.2
   gravity: -22
-  groundAcceleration: 16
-  groundDeceleration: 20
+  groundAcceleration: 11
+  groundDeceleration: 14
   airAcceleration: 8
   coyoteTime: 0.1
   jumpBufferTime: 0.12

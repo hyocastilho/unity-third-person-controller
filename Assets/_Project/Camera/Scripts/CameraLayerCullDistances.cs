@@ -4,8 +4,8 @@ using UnityEngine;
 namespace PrototipoMove.Camera
 {
     /// <summary>
-    /// Aplica culling esférico por Layer na câmera (Camera.layerCullDistances + layerCullSpherical),
-    /// evitando pop-in lateral ao girar a câmera e descartando camadas pequenas antes do horizonte de névoa.
+    /// Aplica culling de distância por Layer na câmera (Camera.layerCullDistances),
+    /// compatível com Unity 6 URP (sem usar layerCullSpherical, que é exclusivo do Built-in).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(UnityEngine.Camera))]
@@ -17,9 +17,6 @@ namespace PrototipoMove.Camera
             public string layerName;
             [Min(0f)] public float cullDistance;
         }
-
-        [Header("Culling Esférico (evita pop-in nas bordas ao girar a câmera)")]
-        [SerializeField] private bool useSphericalCulling = true;
 
         [Header("Distâncias por Layer (0 = usa Far Clip Plane da Câmera)")]
         [SerializeField] private LayerCullRule[] rules =
@@ -70,7 +67,6 @@ namespace PrototipoMove.Camera
             }
 
             _camera.layerCullDistances = distances;
-            _camera.layerCullSpherical = useSphericalCulling;
         }
     }
 }

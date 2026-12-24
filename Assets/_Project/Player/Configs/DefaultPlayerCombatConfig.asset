@@ -19,7 +19,7 @@ MonoBehaviour:
   drawSwordCooldown: 0.75
   quickDrawAttackCooldown: 0.9
   drawEquipFallbackDelay: 0.22
-  sheatheFallbackDelay: 0.25
+  sheatheFallbackDelay: 0.45
   quickAttackEquipFallbackDelay: 0.1
   enemyLayers:
     serializedVersion: 2

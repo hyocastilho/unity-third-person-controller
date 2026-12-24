@@ -39,6 +39,16 @@ namespace PrototipoMove.Player
             RebuildVisual();
         }
 
+        [ContextMenu("Sync Weapon Socket")]
+        public void SyncWeaponSocket()
+        {
+            if (ActiveAnimator == null && visualRoot != null)
+                ActiveAnimator = visualRoot.GetComponentInChildren<Animator>(true);
+
+            if (ActiveAnimator != null)
+                EnsureHumanoidSockets(ActiveAnimator);
+        }
+
         [ContextMenu("Apply / Rebuild Visual Skin")]
         public void RebuildVisual()
         {

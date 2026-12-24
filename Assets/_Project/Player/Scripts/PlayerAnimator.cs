@@ -21,6 +21,7 @@ namespace PrototipoMove.Player
         public static readonly int DeathStateHash = Animator.StringToHash("Death");
         public static readonly int EmptyStateHash = Animator.StringToHash("Empty");
         public static readonly int DrawSwordStateHash = Animator.StringToHash("DrawSword");
+        public static readonly int SheatheSwordStateHash = Animator.StringToHash("SheatheSword");
         public static readonly int QuickAttackStateHash = Animator.StringToHash("QuickDrawAttack");
         public static readonly int ComboAttackStateHash = Animator.StringToHash("ComboAttack");
 
@@ -32,9 +33,11 @@ namespace PrototipoMove.Player
 
         [Header("Velocidade e Blend")]
         [SerializeField] private float walkAnimSpeed = 1f;
-        [SerializeField] private float sprintAnimSpeed = 1.25f;
+        [SerializeField] private float sprintAnimSpeed = 1.12f;
         [SerializeField] private float speedBlendRate = 10f;
         [SerializeField] private float layerWeightBlendSpeed = 14f;
+        [SerializeField, Min(0.01f)] private float accelDampTime = 0.12f;
+        [SerializeField, Min(0.01f)] private float decelDampTime = 0.16f;
 
         [Header("Inatividade (Idle -> Look Around)")]
         [SerializeField, Min(2f)] private float inactivityLookAroundDelay = 7f;
@@ -46,6 +49,7 @@ namespace PrototipoMove.Player
         private PlayerMovement _movement;
         private bool _drivenByStateMachine;
         private float _currentAnimSpeed = 1f;
+        private float _lastNormalizedSpeed;
         private float _targetUpperWeight;
         private float _targetActionWeight;
 
@@ -93,18 +97,24 @@ namespace PrototipoMove.Player
             }
         }
 
-        public void PlayUpperBodyState(int stateHash, float fadeDuration = 0.08f)
+        public void PlayUpperBodyState(int stateHash, float fadeDuration = 0.08f, float normalizedTimeOffset = 0f)
         {
             if (animator == null) return;
             if (animator.layerCount > UpperBodyLayerIndex && animator.HasState(UpperBodyLayerIndex, stateHash))
             {
                 _targetUpperWeight = 1f;
                 animator.SetLayerWeight(UpperBodyLayerIndex, 1f);
-                animator.CrossFadeInFixedTime(stateHash, fadeDuration, UpperBodyLayerIndex);
+                if (normalizedTimeOffset > 0f)
+                    animator.CrossFade(stateHash, fadeDuration, UpperBodyLayerIndex, normalizedTimeOffset);
+                else
+                    animator.CrossFadeInFixedTime(stateHash, fadeDuration, UpperBodyLayerIndex);
             }
             else if (animator.HasState(BaseLayerIndex, stateHash))
             {
-                animator.CrossFadeInFixedTime(stateHash, fadeDuration, BaseLayerIndex);
+                if (normalizedTimeOffset > 0f)
+                    animator.CrossFade(stateHash, fadeDuration, BaseLayerIndex, normalizedTimeOffset);
+                else
+                    animator.CrossFadeInFixedTime(stateHash, fadeDuration, BaseLayerIndex);
             }
         }
 
@@ -173,9 +183,25 @@ namespace PrototipoMove.Player
         {
             if (animator == null || Time.deltaTime <= 0f) return;
 
-            animator.SetFloat(MoveSpeedHash, normalizedSpeed, 0.08f, Time.deltaTime);
+            float dampTime = normalizedSpeed >= _lastNormalizedSpeed ? accelDampTime : decelDampTime;
+            _lastNormalizedSpeed = normalizedSpeed;
+            animator.SetFloat(MoveSpeedHash, normalizedSpeed, dampTime, Time.deltaTime);
 
-            float targetSpeed = (_movement != null && _movement.IsSprinting) ? sprintAnimSpeed : walkAnimSpeed;
+            float targetSpeed;
+            if (_movement != null && _movement.IsSprinting)
+            {
+                targetSpeed = sprintAnimSpeed;
+            }
+            else if (normalizedSpeed > 0.05f && normalizedSpeed < 0.35f)
+            {
+                // Stride Speed Matching em velocidades reduzidas (ex: caminhando durante saque ou desacelerando)
+                targetSpeed = Mathf.Lerp(0.78f, walkAnimSpeed, normalizedSpeed / 0.35f);
+            }
+            else
+            {
+                targetSpeed = walkAnimSpeed;
+            }
+
             float blend = 1f - Mathf.Exp(-speedBlendRate * Time.deltaTime);
             _currentAnimSpeed = Mathf.Lerp(_currentAnimSpeed, targetSpeed, blend);
             animator.SetFloat(AnimSpeedHash, _currentAnimSpeed);
