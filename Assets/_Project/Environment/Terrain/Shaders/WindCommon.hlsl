@@ -98,12 +98,12 @@ float3 EvaluateGrassArcWindWS(
     // 1. Directional lean + rolling gusts traveling along windDirXZ.
     float gust = SampleGlobalWindGust(positionWS.xz, windDirXZ, worldScale, waveSpeed, windTime);
     float mainWave = sin(windTime * waveSpeed + dot(pivotWS.xz, windDirXZ) * (worldScale * 6.2831853) + tuftHash * 2.5);
-    float directionalPush = windStrength * (0.42 + gust * gustStrength + mainWave * 0.18 * gustStrength);
+    float directionalPush = windStrength * (0.34 + gust * gustStrength * 1.15 + mainWave * 0.36 * gustStrength);
 
     // 2. High-frequency per-blade flutter (axial + lateral micro-turbulence).
-    float flutterPhase = windTime * (waveSpeed * 2.65) + bladePhase;
-    float flutterLateral = sin(flutterPhase) * windStrength * flutterStrength * 0.24;
-    float flutterAxial = cos(flutterPhase * 1.37 + 0.8) * windStrength * flutterStrength * 0.16;
+    float flutterPhase = windTime * (waveSpeed * 2.85) + bladePhase;
+    float flutterLateral = sin(flutterPhase) * windStrength * flutterStrength * 0.34;
+    float flutterAxial = cos(flutterPhase * 1.37 + 0.8) * windStrength * flutterStrength * 0.24;
 
     // Blade height above root pivot drives true arc radius.
     float bladeHeight = max(positionWS.y - pivotWS.y, 0.001);

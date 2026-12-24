@@ -40,6 +40,8 @@ namespace PrototipoMove.Environment.Terrain
         [Tooltip("Optional tileable grayscale noise texture for world-space gusts.")]
         [SerializeField] private Texture2D gustMap;
 
+        private bool _isDrivingWind;
+
         private void OnEnable()
         {
             ApplyWindGlobals();
@@ -47,7 +49,12 @@ namespace PrototipoMove.Environment.Terrain
 
         private void Update()
         {
-            ApplyWindGlobals();
+            // Only write global wind while actively driving wind (> 0) so we never clobber
+            // another Look-Dev controller (e.g. WeatherPreviewTester's Drive Storm Wind).
+            if (windStrength > 0.0001f || _isDrivingWind)
+            {
+                ApplyWindGlobals();
+            }
         }
 
         private void OnValidate()
@@ -57,17 +64,26 @@ namespace PrototipoMove.Environment.Terrain
 
         private void OnDisable()
         {
-            ResetWindGlobals();
+            if (_isDrivingWind)
+            {
+                _isDrivingWind = false;
+                ResetWindGlobals();
+            }
         }
 
         public void ApplyWindGlobals()
         {
             if (windStrength <= 0.0001f)
             {
-                ResetWindGlobals();
+                if (_isDrivingWind)
+                {
+                    _isDrivingWind = false;
+                    ResetWindGlobals();
+                }
                 return;
             }
 
+            _isDrivingWind = true;
             float rad = windAzimuthDegrees * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)).normalized;
 
@@ -84,6 +100,7 @@ namespace PrototipoMove.Environment.Terrain
         public void ResetWindToZero()
         {
             windStrength = 0f;
+            _isDrivingWind = false;
             ResetWindGlobals();
         }
 

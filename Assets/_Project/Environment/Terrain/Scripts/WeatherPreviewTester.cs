@@ -58,6 +58,7 @@ namespace PrototipoMove.Environment.Terrain
         [SerializeField] private RainVfxFollower rainVfx;
 
         private WeatherPreset _lastPreset = WeatherPreset.Dry;
+        private bool _isDrivingStormWind;
 
         // Sunny baseline values matching PrototipoMove.unity
         private const float DrySunIntensity = 2.0f;
@@ -102,6 +103,12 @@ namespace PrototipoMove.Environment.Terrain
         private void OnDisable()
         {
             ResetWeatherGlobals();
+            if (_isDrivingStormWind)
+            {
+                _isDrivingStormWind = false;
+                WindPreviewTester.ResetWindGlobals();
+            }
+
             if (rainVfx != null)
             {
                 rainVfx.SetRainState(0f, Vector3.zero, 0f);
@@ -191,20 +198,19 @@ namespace PrototipoMove.Environment.Terrain
             Vector3 windDir = Vector3.zero;
             float windStrength = 0f;
 
-            if (driveStormWind)
+            if (driveStormWind && rainIntensity > 0.005f)
             {
-                if (rainIntensity > 0.005f)
-                {
-                    float rad = stormWindAzimuthDegrees * Mathf.Deg2Rad;
-                    windDir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)).normalized;
-                    windStrength = rainIntensity * maxStormWindStrength;
-                    Shader.SetGlobalVector(GlobalWindDirectionId, new Vector4(windDir.x, 0f, windDir.z, windStrength));
-                    Shader.SetGlobalVector(GlobalWindParamsId, new Vector4(2.1f, 0.85f, 0.32f, 0.085f));
-                }
-                else
-                {
-                    WindPreviewTester.ResetWindGlobals();
-                }
+                _isDrivingStormWind = true;
+                float rad = stormWindAzimuthDegrees * Mathf.Deg2Rad;
+                windDir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)).normalized;
+                windStrength = rainIntensity * maxStormWindStrength;
+                Shader.SetGlobalVector(GlobalWindDirectionId, new Vector4(windDir.x, 0f, windDir.z, windStrength));
+                Shader.SetGlobalVector(GlobalWindParamsId, new Vector4(2.4f, 0.95f, 0.38f, 0.085f));
+            }
+            else if (_isDrivingStormWind)
+            {
+                _isDrivingStormWind = false;
+                WindPreviewTester.ResetWindGlobals();
             }
 
             if (rainVfx != null)
