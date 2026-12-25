@@ -15,11 +15,11 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_FogColor: {r: 0.437, g: 0.455, b: 0.4775, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 40
-  m_LinearFogEnd: 110
+  m_LinearFogStart: 30.1
+  m_LinearFogEnd: 91.1
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
@@ -257,11 +257,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9cb098c200fb6f145b3129bfc479afb0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: PrototipoMove.Environment::PrototipoMove.Environment.Terrain.WeatherPreviewTester
-  preset: 0
-  wetness: 0
-  rainIntensity: 0
-  puddleLevel: 0.55
-  rippleStrength: 0.85
+  preset: 2
+  wetness: 0.72
+  rainIntensity: 0.45
+  puddleLevel: 0.56
+  rippleStrength: 0.8
   adaptLookDevAtmosphere: 1
   driveStormWind: 0
   stormWindAzimuthDegrees: 65
@@ -522,17 +522,53 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 701154398}
     m_Modifications:
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.scalar
+      value: 30.599998
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[1].time
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[0].inWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[1].inWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[0].outWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 389889491638743712, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[1].outWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 4742787044828825841, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -11.458562
+      objectReference: {fileID: 0}
     - target: {fileID: 5704896786688288753, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -1.1
       objectReference: {fileID: 0}
     - target: {fileID: 5704896786688288753, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 11
+      value: 12.5997
       objectReference: {fileID: 0}
     - target: {fileID: 5704896786688288753, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 2
+      value: 2.9
       objectReference: {fileID: 0}
     - target: {fileID: 5704896786688288753, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
       propertyPath: m_LocalRotation.w
@@ -561,6 +597,38 @@ PrefabInstance:
     - target: {fileID: 5704896786688288753, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.scalar
+      value: 126
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[1].time
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[0].inWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[1].inWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[0].outWeight
+      value: 0.33333334
+      objectReference: {fileID: 0}
+    - target: {fileID: 5921418790846278543, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
+      propertyPath: EmissionModule.rateOverTime.maxCurve.m_Curve.Array.data[1].outWeight
+      value: 0.33333334
       objectReference: {fileID: 0}
     - target: {fileID: 6795382550599981046, guid: 34556854bf2077e4a85f599597ff5c72, type: 3}
       propertyPath: m_Name
@@ -671,7 +739,7 @@ Light:
   serializedVersion: 13
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 2
+  m_Intensity: 1.5725
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -714,7 +782,7 @@ Light:
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
   m_BounceIntensity: 1
-  m_ColorTemperature: 5000
+  m_ColorTemperature: 5900
   m_UseColorTemperature: 1
   m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
   m_UseBoundingSphereOverride: 0
@@ -849,7 +917,7 @@ Terrain:
   m_StaticShadowCaster: 0
   m_IgnoreQualitySettings: 0
   m_ReflectionProbeUsage: 1
-  m_MaterialTemplate: {fileID: 2100000, guid: bb6b8514b952ef444a257017b02348f0, type: 2}
+  m_MaterialTemplate: {fileID: 2100000, guid: c9ae97f4075328d40ace79d1a87e60ed, type: 2}
   m_BakeLightProbesForTrees: 1
   m_PreserveTreePrototypeLayers: 0
   m_DeringLightProbesForTrees: 1

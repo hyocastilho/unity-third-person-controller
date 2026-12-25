@@ -219,8 +219,8 @@ namespace PrototipoMove.Environment.Editor
             mat.SetColor("_TranslucencyColor", new Color(0.52f, 0.54f, 0.22f, 1f));
 
             mat.SetFloat("_WindMultiplier", 1.0f);
-            mat.SetFloat("_FadeStartDistance", 45.0f);
-            mat.SetFloat("_FadeEndDistance", 60.0f);
+            mat.SetFloat("_FadeStartDistance", 38.0f);
+            mat.SetFloat("_FadeEndDistance", 52.0f);
 
             mat.SetVector("_TerrainBounds", new Vector4(-25f, -25f, 50f, 50f));
             mat.SetFloat("_TerrainTintStrength", 0.0f);

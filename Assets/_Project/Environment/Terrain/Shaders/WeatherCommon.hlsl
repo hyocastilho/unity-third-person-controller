@@ -60,36 +60,61 @@ float2 EvaluateRippleLayer(float2 uv, float time)
     float2 delta = local - center;
     float dist = length(delta);
 
-    float radius = t * 0.48;
+    float radius = t * 0.46;
     float ringDist = dist - radius;
-    float band = exp(-ringDist * ringDist * 140.0);
-    float wave = sin(ringDist * 38.0) * band;
+    // Slightly broader band & smoother wave to prevent sub-pixel specular aliasing.
+    float band = exp(-ringDist * ringDist * 90.0);
+    float wave = sin(ringDist * 28.0) * band;
 
     // Fade smoothly in at birth and out before cell wrap.
-    float lifeFade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.35, 1.0, t));
+    float lifeFade = smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.35, 1.0, t));
     float2 dir = delta / max(dist, 0.001);
 
     return dir * (wave * lifeFade);
 }
 
-// Lightweight procedural 2-layer raindrop ripple normal perturbation in World Space (zero texture reads).
-half3 ComputeRainRippleNormalOffsetWS(float2 worldXZ, half rainIntensity, half rippleStrength)
+// Distance-culled, screen-derivative anti-aliased raindrop ripple normal perturbation in World Space.
+// - Skips all ripple ALU beyond 24m from camera or when rain/ripple/puddle is negligible.
+// - Runs secondary high-frequency layer only within 13m for crisp close-ups without distant shimmering.
+half3 ComputeRainRippleNormalOffsetWS(float2 worldXZ, float camDist, half rainIntensity, half rippleStrength)
 {
-    if (rainIntensity <= 0.001h || rippleStrength <= 0.001h)
+    if (rainIntensity <= 0.001h || rippleStrength <= 0.001h || camDist >= 24.0)
     {
         return half3(0.0h, 0.0h, 0.0h);
     }
 
-    float t = _Time.y * (1.15 + rainIntensity * 0.85);
-    float2 r0 = EvaluateRippleLayer(worldXZ * 2.15, t);
-    float2 r1 = EvaluateRippleLayer(worldXZ * 3.40 + float2(11.7, 5.3), t * 1.23 + 0.37);
-    float2 grad = (r0 + r1 * 0.75) * (rainIntensity * rippleStrength * 0.42);
+    // Distance LOD fade: full detail near player, smoothly gone by 24m.
+    float distFade = 1.0 - smoothstep(10.0, 24.0, camDist);
 
+    // Analytic screen-space anti-aliasing: damp ripples smoothly when world pixel footprint
+    // approaches the ring width (eliminates grazing-angle & mid-range pixelation).
+    float2 worldD = fwidth(worldXZ);
+    float pixelFootprint = max(worldD.x, worldD.y);
+    float aaFade = 1.0 - smoothstep(0.018, 0.075, pixelFootprint);
+
+    float combinedFade = distFade * aaFade;
+    if (combinedFade <= 0.005)
+    {
+        return half3(0.0h, 0.0h, 0.0h);
+    }
+
+    float t = _Time.y * (1.10 + rainIntensity * 0.75);
+    float2 grad = EvaluateRippleLayer(worldXZ * 1.85, t);
+
+    // Secondary finer ripple layer only close to the camera (< 13m).
+    if (camDist < 13.0)
+    {
+        float detailFade = 1.0 - smoothstep(5.5, 13.0, camDist);
+        float2 r1 = EvaluateRippleLayer(worldXZ * 2.95 + float2(11.7, 5.3), t * 1.21 + 0.37);
+        grad += r1 * (0.65 * detailFade);
+    }
+
+    grad *= (rainIntensity * rippleStrength * 0.36 * combinedFade);
     return half3((half)grad.x, 0.0h, (half)grad.y);
 }
 
 /// Applies physically grounded dynamic rain wetness, height-driven road/terrain puddles,
-/// porous albedo darkening, and animated raindrop ripples to URP Terrain Lit surfaces.
+/// porous albedo darkening, and distance-culled anti-aliased raindrop ripples to URP Terrain Lit.
 /// Early-outs with zero visual change when _GlobalWeatherParams.x <= 0.001.
 void ApplyTerrainWeatherSurface(
     float3 positionWS,
@@ -103,6 +128,32 @@ void ApplyTerrainWeatherSurface(
     half wetness = GetGlobalWetness();
     if (wetness <= 0.001h)
     {
+        return;
+    }
+
+    float camDist = distance(_WorldSpaceCameraPos.xyz, positionWS);
+
+    // Layer affinity & porosity (splatControl: R=Grass_Meadow, G=Dirt_Path, B=Moss_Damp, A=Rock_Slope).
+    half layerPuddleAffinity = saturate(
+        splatControl.r * 0.38h +
+        splatControl.g * 1.15h +
+        splatControl.b * 0.92h +
+        splatControl.a * 0.55h);
+
+    half dampMask = saturate(wetness * (0.65h + 0.35h * layerPuddleAffinity));
+
+    half porosity = saturate(
+        splatControl.r * 0.60h +
+        splatControl.g * 1.00h +
+        splatControl.b * 0.85h +
+        splatControl.a * 0.72h);
+
+    // Fast distant path (> 72m): mountains & far horizon are deep in storm fog,
+    // so apply cheap porous darkening + damp sheen only and skip all puddle/ripple noise.
+    if (camDist >= 72.0)
+    {
+        albedo *= lerp(1.0h, 0.52h, saturate(dampMask * porosity));
+        smoothness = saturate(max(smoothness, lerp(smoothness, 0.48h, dampMask * 0.65h)));
         return;
     }
 
@@ -122,46 +173,34 @@ void ApplyTerrainWeatherSurface(
 
     half surfaceHeight = dot(splatControl, layerHeights);
 
-    // 2. Macro puddle distribution + layer affinity:
-    //    splatControl: R=Grass_Meadow, G=Dirt_Path, B=Moss_Damp, A=Rock_Slope
-    //    Dirt roads & damp moss collect deeper reflective puddles; grass stays damp without flooding.
+    // 2. Macro puddle distribution (fades smoothly 34m -> 72m to avoid distant specular aliasing on hills).
     float macroPuddleNoise = WeatherValueNoise(positionWS.xz * 0.14 + float2(3.7, 9.2));
-    half layerPuddleAffinity = saturate(
-        splatControl.r * 0.38h +
-        splatControl.g * 1.15h +
-        splatControl.b * 0.92h +
-        splatControl.a * 0.55h);
-
-    // Flat ground collects water; steep slopes drain cleanly.
     half slopeFlatness = smoothstep(0.72h, 0.95h, normalWS.y);
+    half puddleDistFade = (half)(1.0 - smoothstep(34.0, 72.0, camDist));
 
     half effectiveWaterLine = puddleLevel * (0.65h + (half)macroPuddleNoise * 0.55h) * layerPuddleAffinity;
     half puddleMask = smoothstep(effectiveWaterLine + 0.08h, effectiveWaterLine - 0.10h, surfaceHeight)
                     * slopeFlatness
-                    * smoothstep(0.18h, 0.55h, wetness);
-
-    // Damp rim surrounding puddles + general rain-soaked soil.
-    half dampMask = saturate(wetness * (0.65h + 0.35h * layerPuddleAffinity));
+                    * smoothstep(0.18h, 0.55h, wetness)
+                    * puddleDistFade;
 
     // 3. Physical porous darkening (wet dirt/stone/moss scatters less diffuse light).
-    half porosity = saturate(
-        splatControl.r * 0.60h +
-        splatControl.g * 1.00h +
-        splatControl.b * 0.85h +
-        splatControl.a * 0.72h);
     half darkenFactor = lerp(1.0h, 0.48h, saturate(dampMask * porosity + puddleMask * 0.35h));
     albedo *= darkenFactor;
 
-    // 4. Smoothness: damp sheen everywhere + mirror-like water in puddles.
-    half dampSmoothness = saturate(max(smoothness, lerp(smoothness, 0.56h, dampMask * 0.75h)));
-    smoothness = lerp(dampSmoothness, 0.94h, puddleMask);
+    // 4. Smoothness: damp sheen everywhere + mirror-like water in nearby puddles (softened with distance).
+    half dampSmoothness = saturate(max(smoothness, lerp(smoothness, 0.54h, dampMask * 0.72h)));
+    half targetPuddleSmooth = lerp(0.76h, 0.93h, puddleDistFade);
+    smoothness = lerp(dampSmoothness, targetPuddleSmooth, puddleMask);
 
-    // 5. Flatten puddle normal to horizontal water plane + add expanding raindrop ripples!
-    half3 waterNormalWS = half3(0.0h, 1.0h, 0.0h);
-    half3 rippleOffset = ComputeRainRippleNormalOffsetWS(positionWS.xz, rainIntensity, rippleStrength);
-    waterNormalWS = normalize(waterNormalWS + rippleOffset);
-
-    normalWS = normalize(lerp(normalWS, waterNormalWS, puddleMask * 0.92h));
+    // 5. Flatten puddle normal to horizontal water plane + add distance-culled anti-aliased ripples.
+    if (puddleMask > 0.02h)
+    {
+        half3 waterNormalWS = half3(0.0h, 1.0h, 0.0h);
+        half3 rippleOffset = ComputeRainRippleNormalOffsetWS(positionWS.xz, camDist, rainIntensity, rippleStrength);
+        waterNormalWS = normalize(waterNormalWS + rippleOffset);
+        normalWS = normalize(lerp(normalWS, waterNormalWS, puddleMask * 0.92h));
+    }
 }
 
 /// Applies subtle wet-blade darkening and specular sheen to foliage when raining.

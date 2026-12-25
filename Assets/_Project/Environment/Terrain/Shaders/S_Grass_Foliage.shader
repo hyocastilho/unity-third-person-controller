@@ -87,9 +87,13 @@ Shader "PrototipoMove/Environment/GrassFoliage"
         float3 ComputeGrassWorldPosition(float3 positionOS, float4 vertexColor, float windTime, out float3 outPivotWS)
         {
             outPivotWS = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
-            float3 posWS = TransformObjectToWorld(positionOS);
-
             float fade = ComputeGrassDistanceFade(outPivotWS);
+            if (fade <= 0.001)
+            {
+                return outPivotWS;
+            }
+
+            float3 posWS = TransformObjectToWorld(positionOS);
             posWS = lerp(outPivotWS, posWS, fade);
 
             float3 windOffset = EvaluateGrassArcWindWS(posWS, outPivotWS, vertexColor, _WindMultiplier, windTime);
@@ -99,9 +103,13 @@ Shader "PrototipoMove/Environment/GrassFoliage"
         float3 ComputeGrassPrevWorldPosition(float3 positionOS, float4 vertexColor, float prevWindTime)
         {
             float3 prevPivotWS = mul(UNITY_PREV_MATRIX_M, float4(0.0, 0.0, 0.0, 1.0)).xyz;
-            float3 prevPosWS = mul(UNITY_PREV_MATRIX_M, float4(positionOS, 1.0)).xyz;
-
             float fade = ComputeGrassDistanceFade(prevPivotWS);
+            if (fade <= 0.001)
+            {
+                return prevPivotWS;
+            }
+
+            float3 prevPosWS = mul(UNITY_PREV_MATRIX_M, float4(positionOS, 1.0)).xyz;
             prevPosWS = lerp(prevPivotWS, prevPosWS, fade);
 
             float3 prevWindOffset = EvaluateGrassArcWindWS(prevPosWS, prevPivotWS, vertexColor, _WindMultiplier, prevWindTime);

@@ -37,8 +37,8 @@ Material:
     - _Cutoff: 0.5
     - _DryPatchAmount: 0.48
     - _DryPatchScale: 0.085
-    - _FadeEndDistance: 60
-    - _FadeStartDistance: 45
+    - _FadeEndDistance: 52
+    - _FadeStartDistance: 38
     - _MacroScale: 0.065
     - _RootAOStrength: 0.76
     - _Smoothness: 0.15

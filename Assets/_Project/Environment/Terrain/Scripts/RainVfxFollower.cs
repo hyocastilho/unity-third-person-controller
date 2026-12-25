@@ -17,13 +17,13 @@ namespace PrototipoMove.Environment.Terrain
 
         [Header("Follow Settings")]
         [SerializeField] private Transform fallbackTarget;
-        [SerializeField] private float heightAboveCamera = 10.5f;
-        [SerializeField] private float forwardLeadDistance = 5.0f;
+        [SerializeField] private float heightAboveCamera = 9.5f;
+        [SerializeField] private float forwardLeadDistance = 5.5f;
         [SerializeField] private float splashGroundOffset = 0.06f;
 
         [Header("60 FPS Emission Budget")]
-        [SerializeField] private float maxStreakRate = 420f;
-        [SerializeField] private float maxSplashRate = 95f;
+        [SerializeField] private float maxStreakRate = 280f;
+        [SerializeField] private float maxSplashRate = 68f;
 
         private float _lastAppliedIntensity = -1f;
         private Vector3 _lastAppliedWind;

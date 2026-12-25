@@ -26,7 +26,6 @@ namespace PrototipoMove.Environment.Editor
         public const string LookDevScenePath = "Assets/_Project/Scenes/99_LookDev_FoliageGym.unity";
         public const string LookDevTerrainDataPath = "Assets/_Project/Environment/Terrain/Data/TD_LookDev_FoliageGym.asset";
         public const string TerrainMaterialPath = "Assets/_Project/Environment/Terrain/Materials/M_Terrain_URP.mat";
-        public const string LookDevWeatherTerrainMaterialPath = "Assets/_Project/Environment/Terrain/Materials/M_Terrain_LookDev_Weather.mat";
         public const string WeatherTerrainShaderPath = "Assets/_Project/Environment/Terrain/Shaders/S_Terrain_URP_Weather.shader";
         public const string VfxFolder = "Assets/_Project/Environment/Terrain/VFX";
         public const string RainStreakMatPath = VfxFolder + "/M_Rain_Streak.mat";
@@ -59,9 +58,8 @@ namespace PrototipoMove.Environment.Editor
 
         public static string BuildAll()
         {
-            // 1. Enable Height Blend on M_Terrain_URP.mat and configure isolated Look-Dev Weather Terrain material
-            ConfigureTerrainMaterialHeightBlend();
-            Material lookDevTerrainMat = ConfigureLookDevWeatherTerrainMaterial();
+            // 1. Configure shared Weather Terrain material (M_Terrain_URP.mat) with Height Blend + Weather shader
+            Material terrainMat = ConfigureTerrainMaterialWeather();
 
             // 2. Fix MaskMap slots on the 4 existing Terrain Layers
             TerrainLayer[] layers = CleanAndLoadTerrainLayers(out List<string> cleanedLayerNotes);
@@ -76,7 +74,7 @@ namespace PrototipoMove.Environment.Editor
             TerrainData terrainData = BuildLookDevTerrainData(layers);
 
             // 6. Assemble and save isolated 99_LookDev_FoliageGym.unity (never touches PrototipoMove.unity)
-            BuildLookDevScene(terrainData, lookDevTerrainMat, rainStreakMat, rainSplashMat);
+            BuildLookDevScene(terrainData, terrainMat, rainStreakMat, rainSplashMat);
 
             // Keep global wind and weather zeroed after build.
             WindPreviewTester.ResetWindGlobals();
@@ -93,7 +91,7 @@ namespace PrototipoMove.Environment.Editor
                 $"  Cleaned Layers: {(cleanedLayerNotes.Count > 0 ? string.Join(", ", cleanedLayerNotes) : "None needed")}";
         }
 
-        public static Material ConfigureLookDevWeatherTerrainMaterial()
+        public static Material ConfigureTerrainMaterialWeather()
         {
             Shader weatherShader = AssetDatabase.LoadAssetAtPath<Shader>(WeatherTerrainShaderPath);
             if (weatherShader == null)
@@ -101,11 +99,11 @@ namespace PrototipoMove.Environment.Editor
                 weatherShader = Shader.Find("PrototipoMove/Environment/TerrainLitWeather");
             }
 
-            Material mat = AssetDatabase.LoadAssetAtPath<Material>(LookDevWeatherTerrainMaterialPath);
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(TerrainMaterialPath);
             if (mat == null)
             {
                 mat = new Material(weatherShader);
-                AssetDatabase.CreateAsset(mat, LookDevWeatherTerrainMaterialPath);
+                AssetDatabase.CreateAsset(mat, TerrainMaterialPath);
             }
             else if (weatherShader != null && mat.shader != weatherShader)
             {
@@ -118,21 +116,6 @@ namespace PrototipoMove.Environment.Editor
             mat.EnableKeyword("_TERRAIN_BLEND_HEIGHT");
             EditorUtility.SetDirty(mat);
             return mat;
-        }
-
-        public static Material ConfigureTerrainMaterialHeightBlend()
-        {
-            Material terrainMat = AssetDatabase.LoadAssetAtPath<Material>(TerrainMaterialPath);
-            if (terrainMat == null)
-            {
-                throw new FileNotFoundException($"Terrain material not found at {TerrainMaterialPath}");
-            }
-
-            terrainMat.SetFloat("_EnableHeightBlend", 1.0f);
-            terrainMat.SetFloat("_HeightTransition", 0.08f);
-            terrainMat.EnableKeyword("_TERRAIN_BLEND_HEIGHT");
-            EditorUtility.SetDirty(terrainMat);
-            return terrainMat;
         }
 
         public static TerrainLayer[] CleanAndLoadTerrainLayers(out List<string> cleanedNotes)
@@ -580,11 +563,11 @@ namespace PrototipoMove.Environment.Editor
                 mainS.playOnAwake = false;
                 mainS.loop = true;
                 mainS.simulationSpace = ParticleSystemSimulationSpace.World;
-                mainS.maxParticles = 600;
-                mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.75f, 1.05f);
-                mainS.startSpeed = new ParticleSystem.MinMaxCurve(14.5f, 18.5f);
-                mainS.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.036f);
-                mainS.startColor = new Color(0.76f, 0.83f, 0.90f, 0.34f);
+                mainS.maxParticles = 380;
+                mainS.startLifetime = new ParticleSystem.MinMaxCurve(0.68f, 0.95f);
+                mainS.startSpeed = new ParticleSystem.MinMaxCurve(14.0f, 17.5f);
+                mainS.startSize = new ParticleSystem.MinMaxCurve(0.030f, 0.046f);
+                mainS.startColor = new Color(0.78f, 0.85f, 0.92f, 0.28f);
                 mainS.gravityModifier = 0.25f;
 
                 var emissionS = streaksPs.emission;
@@ -594,13 +577,27 @@ namespace PrototipoMove.Environment.Editor
                 var shapeS = streaksPs.shape;
                 shapeS.enabled = true;
                 shapeS.shapeType = ParticleSystemShapeType.Box;
-                shapeS.scale = new Vector3(18f, 1.5f, 18f);
+                shapeS.scale = new Vector3(14f, 1.5f, 14f);
                 shapeS.rotation = new Vector3(90f, 0f, 0f); // Emit straight downward (-Y)
+
+                var colorOverLifeS = streaksPs.colorOverLifetime;
+                colorOverLifeS.enabled = true;
+                var streakGrad = new Gradient();
+                streakGrad.SetKeys(
+                    new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[]
+                    {
+                        new GradientAlphaKey(0f, 0f),
+                        new GradientAlphaKey(1f, 0.14f),
+                        new GradientAlphaKey(0.85f, 0.82f),
+                        new GradientAlphaKey(0f, 1f)
+                    });
+                colorOverLifeS.color = streakGrad;
 
                 var rendererS = streaksGo.GetComponent<ParticleSystemRenderer>();
                 rendererS.renderMode = ParticleSystemRenderMode.Stretch;
-                rendererS.velocityScale = 0.045f;
-                rendererS.lengthScale = 3.2f;
+                rendererS.velocityScale = 0.042f;
+                rendererS.lengthScale = 2.8f;
                 rendererS.shadowCastingMode = ShadowCastingMode.Off;
                 rendererS.receiveShadows = false;
                 rendererS.sharedMaterial = streakMat;
@@ -614,11 +611,11 @@ namespace PrototipoMove.Environment.Editor
                 mainG.playOnAwake = false;
                 mainG.loop = true;
                 mainG.simulationSpace = ParticleSystemSimulationSpace.World;
-                mainG.maxParticles = 140;
-                mainG.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.26f);
-                mainG.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
-                mainG.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.17f);
-                mainG.startColor = new Color(0.78f, 0.84f, 0.90f, 0.28f);
+                mainG.maxParticles = 96;
+                mainG.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.28f);
+                mainG.startSpeed = new ParticleSystem.MinMaxCurve(0.12f, 0.38f);
+                mainG.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.20f);
+                mainG.startColor = new Color(0.80f, 0.86f, 0.92f, 0.24f);
 
                 var emissionG = splashPs.emission;
                 emissionG.enabled = false;
@@ -627,7 +624,7 @@ namespace PrototipoMove.Environment.Editor
                 var shapeG = splashPs.shape;
                 shapeG.enabled = true;
                 shapeG.shapeType = ParticleSystemShapeType.Box;
-                shapeG.scale = new Vector3(14f, 0.1f, 14f);
+                shapeG.scale = new Vector3(11f, 0.1f, 11f);
                 shapeG.rotation = new Vector3(-90f, 0f, 0f); // Slight upward puff
 
                 var sizeOverLife = splashPs.sizeOverLifetime;
@@ -674,15 +671,15 @@ namespace PrototipoMove.Environment.Editor
             splashMat = CreateOrUpdateRainParticleMaterial(RainSplashMatPath, particleShader, splashTex, new Color(0.82f, 0.88f, 0.94f, 0.35f));
         }
 
-        private static Texture2D EnsureVfxMaskTexture(string assetPath, bool isStreak)
+        private static Texture2D EnsureVfxMaskTexture(string assetPath, bool isStreak, bool forceRegenerate = false)
         {
             Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
-            if (existing != null)
+            if (existing != null && !forceRegenerate)
             {
                 return existing;
             }
 
-            const int size = 64;
+            const int size = 128;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             var pixels = new Color32[size * size];
 
