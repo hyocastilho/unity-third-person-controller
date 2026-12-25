@@ -30,6 +30,11 @@ MonoBehaviour:
   minContactDepth: 0.05
   maxSurfaceContactDepth: 1.72
   playerMaxRunSpeed: 5.5
+  rippleSpawnDistance: 0.55
+  rippleMinInterval: 0.24
+  rippleIdleInterval: 1.85
+  rippleLifetime: 2.65
+  rippleWaveSpeed: 1.35
   enableWalkingSplashes: 1
   wadingVfxPrefab: {fileID: 5996614115985516017, guid: 0b459fd33927a9e4995a106639182187, type: 3}
   maxSplashDepth: 1.25

@@ -159,8 +159,7 @@ namespace PrototipoMove.Environment.Editor
                 $"  Underwater Stack: {UnderwaterVolumeProfilePath} + {UnderwaterPostMaterialPath} + FullScreenPass(Default OFF) + {WadingVfxPrefabPath}\n" +
                 $"  Lake Mesh: {LakeMeshPath} ({lakeMesh.triangles.Length / 3} tris, OccludeeStatic only)\n" +
                 $"  Stream Mesh: {StreamMeshPath} ({streamTris} tris, OccludeeStatic only)\n" +
-                $"  URP GPU Occlusion Culling (PC_RPAsset): {(gpuOcclusionEnabled ? "ENABLED" : "UNCHANGED")}\n" +
-                $"  Static Occlusion Culling Bake: {(occlusionBaked ? "BAKED" : "SKIPPED")}";
+                $"  URP GPU Occlusion Culling (PC_RPAsset): {(gpuOcclusionEnabled ? "ENABLED" : "UNCHANGED")} (Unity 6.7 native; legacy CPU Umbra removed)";
         }
 
         public static bool EnableUrpGpuOcclusionCulling()
@@ -325,7 +324,7 @@ namespace PrototipoMove.Environment.Editor
             mat.SetFloat("_InteractorFoamStrength", 0.45f);
 
             mat.enableInstancing = true;
-            mat.renderQueue = (int)RenderQueue.Transparent;
+            mat.renderQueue = (int)RenderQueue.Transparent + 1; // Always sort cleanly over lake mouth from every camera angle
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -498,6 +497,11 @@ namespace PrototipoMove.Environment.Editor
             cfg.minContactDepth = 0.05f;
             cfg.maxSurfaceContactDepth = 1.72f;
             cfg.playerMaxRunSpeed = 5.5f;
+            cfg.rippleSpawnDistance = 0.55f;
+            cfg.rippleMinInterval = 0.24f;
+            cfg.rippleIdleInterval = 1.85f;
+            cfg.rippleLifetime = 2.65f;
+            cfg.rippleWaveSpeed = 1.35f;
 
             cfg.enableWalkingSplashes = true;
             cfg.wadingVfxPrefab = wadingVfxPrefab;
@@ -966,11 +970,6 @@ namespace PrototipoMove.Environment.Editor
                 camInstance = (GameObject)PrefabUtility.InstantiatePrefab(camPrefab, scene);
                 camInstance.name = "Main Camera";
                 camInstance.transform.SetParent(cameraRoot.transform, true);
-                var camComp = camInstance.GetComponent<UnityEngine.Camera>();
-                if (camComp != null)
-                {
-                    camComp.useOcclusionCulling = true;
-                }
             }
 
             // --- ENVIRONMENT ---
@@ -1010,7 +1009,6 @@ namespace PrototipoMove.Environment.Editor
             lakeMr.lightProbeUsage = LightProbeUsage.BlendProbes;
             lakeMr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
             lakeMr.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
-            lakeMr.allowOcclusionWhenDynamic = true;
             SetWaterStaticFlags(lakeGo);
 
             // 1b. Lake Underwater Atmosphere & Player Wading Feedback Zone
@@ -1152,13 +1150,9 @@ namespace PrototipoMove.Environment.Editor
             // Bake ReflectionProbe cubemap for crisp reflections in Scene & Game views at 0 runtime cost
             Lightmapping.BakeReflectionProbe(probe, ReflectionProbeAssetPath);
 
-            // Bake Static Occlusion Culling for the Look-Dev scene (legacy fallback alongside Unity 6.7 GPU Occlusion Culling)
-#pragma warning disable CS0618
-            StaticOcclusionCulling.smallestOccluder = 2.5f;
-            StaticOcclusionCulling.smallestHole = 0.25f;
-            StaticOcclusionCulling.backfaceThreshold = 100f;
-            occlusionBaked = StaticOcclusionCulling.Compute();
-#pragma warning restore CS0618
+            // Unity 6000.7+: Legacy CPU StaticOcclusionCulling (Umbra) is deprecated in favor of
+            // URP GPU Occlusion Culling (enabled in PC_RPAsset alongside GPU Resident Drawer).
+            occlusionBaked = false;
 
             EditorSceneManager.SaveScene(scene, WaterScenePath);
         }
@@ -1185,9 +1179,7 @@ namespace PrototipoMove.Environment.Editor
 
         private static void SetOpaqueStaticFlags(GameObject go)
         {
-#pragma warning disable CS0618
-            StaticEditorFlags flags = StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.BatchingStatic;
-#pragma warning restore CS0618
+            StaticEditorFlags flags = StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic;
             GameObjectUtility.SetStaticEditorFlags(go, flags);
         }
 
@@ -1202,12 +1194,8 @@ namespace PrototipoMove.Environment.Editor
 
         private static void SetWaterStaticFlags(GameObject go)
         {
-            // Transparent water must NEVER be OccluderStatic (otherwise objects behind/under it vanish!),
-            // only OccludeeStatic so it is culled when hidden behind terrain/cliffs/walls.
-#pragma warning disable CS0618
-            StaticEditorFlags flags = StaticEditorFlags.OccludeeStatic | StaticEditorFlags.BatchingStatic;
-#pragma warning restore CS0618
-            GameObjectUtility.SetStaticEditorFlags(go, flags);
+            // Water meshes use GPU Instancing + URP GPU Occlusion Culling (never ContributeGI / Occluder).
+            GameObjectUtility.SetStaticEditorFlags(go, 0);
         }
 
         private static float SampleTerrainY(UnityEngine.Terrain terrain, float worldX, float worldZ)

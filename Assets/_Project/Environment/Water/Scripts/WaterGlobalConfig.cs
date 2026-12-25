@@ -33,11 +33,16 @@ namespace PrototipoMove.Environment.Water
         public bool enableAudioLowPass = true;
         [Range(250f, 3000f)] public float underwaterLowPassHz = 650f;
 
-        [Header("Shader-Driven Player Ripples & Walking Splashes")]
+        [Header("Shader-Driven Physical Water Ripples (World-Space Wave Packets)")]
         public bool enableShaderRipples = true;
         [Min(0.02f)] public float minContactDepth = 0.05f;
         [Min(0.5f)] public float maxSurfaceContactDepth = 1.72f;
         [Min(0.1f)] public float playerMaxRunSpeed = 5.5f;
+        [Min(0.15f)] public float rippleSpawnDistance = 0.55f;
+        [Min(0.08f)] public float rippleMinInterval = 0.24f;
+        [Min(0.4f)] public float rippleIdleInterval = 1.85f;
+        [Min(0.5f)] public float rippleLifetime = 2.65f;
+        [Min(0.3f)] public float rippleWaveSpeed = 1.35f;
 
         [Header("Subtle Walking Foot Splashes (Moving Only — No Ring Billboards)")]
         public bool enableWalkingSplashes = true;

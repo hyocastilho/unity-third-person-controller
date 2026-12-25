@@ -252,7 +252,6 @@ namespace PrototipoMove.Environment.Water
             _meshRenderer.lightProbeUsage = LightProbeUsage.BlendProbes;
             _meshRenderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
             _meshRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
-            _meshRenderer.allowOcclusionWhenDynamic = true;
         }
 
         public void RebuildMesh()
@@ -469,12 +468,9 @@ namespace PrototipoMove.Environment.Water
 
         public void MarkWaterOcclusionFlags()
         {
-            StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(gameObject);
-#pragma warning disable CS0618
-            flags |= StaticEditorFlags.OccludeeStatic | StaticEditorFlags.BatchingStatic;
-            flags &= ~StaticEditorFlags.OccluderStatic;
-#pragma warning restore CS0618
-            GameObjectUtility.SetStaticEditorFlags(gameObject, flags);
+            // Unity 6000.7+: Legacy CPU Static Occlusion Culling (Umbra) is deprecated in favor of
+            // URP GPU Occlusion Culling (already enabled via GPU Resident Drawer in PC_RPAsset).
+            // Keeping the ribbon mesh baked on disk + GPU Instancing ON makes it automatically eligible.
             EditorUtility.SetDirty(gameObject);
         }
 #endif

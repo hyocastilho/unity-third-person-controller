@@ -36,6 +36,31 @@ namespace PrototipoMove.Environment.Water
         // Global water surface interactor uniforms (sampled by S_Water_URP.shader)
         private static readonly int InteractorPosId = Shader.PropertyToID("_WaterInteractorPos");
         private static readonly int InteractorVelId = Shader.PropertyToID("_WaterInteractorVel");
+        private static readonly int RippleCountId = Shader.PropertyToID("_WaterRippleCount");
+        private static readonly int RippleOriginsId = Shader.PropertyToID("_WaterRipples");
+        private static readonly int RippleParamsId = Shader.PropertyToID("_WaterRippleParams");
+
+        private const int MaxRippleSlots = 12;
+
+        private struct ActiveRipple
+        {
+            public float OriginX;
+            public float OriginZ;
+            public float Age;
+            public float Strength;
+            public float WaveSpeed;
+            public float Lifetime;
+        }
+
+        private static readonly ActiveRipple[] RippleBuffer = new ActiveRipple[MaxRippleSlots];
+        private static readonly Vector4[] GpuRippleOrigins = new Vector4[MaxRippleSlots];
+        private static readonly Vector4[] GpuRippleParams = new Vector4[MaxRippleSlots];
+        private static int _nextRippleSlot;
+        private static bool _hasActiveRipples;
+        private static float _distSinceWaveEmit;
+        private static float _timeSinceWaveEmit;
+        private static float _idleWaveTimer;
+        private static bool _wasInSurfaceContact;
 
         private static readonly List<IWaterSurfaceBody> RegisteredBodies = new List<IWaterSurfaceBody>(16);
 
@@ -86,6 +111,7 @@ namespace PrototipoMove.Environment.Water
             _splashPs = null;
             _hasLastPlayerPos = false;
             _wasPlayerInWater = false;
+            ClearAllRipples();
         }
 
         public static void Register(IWaterSurfaceBody body)
@@ -142,12 +168,35 @@ namespace PrototipoMove.Environment.Water
         }
 
         /// <summary>
-        /// Editor-only preview helper to test shader-driven ripples around a world position.
+        /// Editor-only preview helper to visualize a realistic trailing chain of propagating wake waves.
         /// </summary>
-        public static void ApplyInteractorPreviewImmediate(Vector3 worldPos, float contactWeight, float moveEnergy)
+        public static void ApplyWakePreviewImmediate(Vector3 playerWorldPos, Vector3 moveDir)
         {
-            Shader.SetGlobalVector(InteractorPosId, new Vector4(worldPos.x, worldPos.y, worldPos.z, Mathf.Clamp01(contactWeight)));
-            Shader.SetGlobalVector(InteractorVelId, new Vector4(0f, 1f, moveEnergy * 3f, Mathf.Clamp01(moveEnergy)));
+            ClearAllRipples();
+            Vector3 dir = new Vector3(moveDir.x, 0f, moveDir.z);
+            if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
+            dir.Normalize();
+
+            // Simulate 5 progressively older world-space wake packets trailing behind the walking player
+            for (int i = 0; i < 5; i++)
+            {
+                float backDist = i * 0.65f;
+                Vector3 origin = playerWorldPos - dir * backDist;
+                RippleBuffer[i] = new ActiveRipple
+                {
+                    OriginX = origin.x,
+                    OriginZ = origin.z,
+                    Age = 0.16f + i * 0.38f,
+                    Strength = Mathf.Lerp(0.95f, 0.72f, i / 4f),
+                    WaveSpeed = 1.35f,
+                    Lifetime = 2.65f
+                };
+            }
+            _hasActiveRipples = true;
+            UploadRippleBufferToGpu();
+
+            Shader.SetGlobalVector(InteractorPosId, new Vector4(playerWorldPos.x, playerWorldPos.y, playerWorldPos.z, 1.0f));
+            Shader.SetGlobalVector(InteractorVelId, new Vector4(dir.x, dir.z, 3.2f, 0.7f));
         }
 
         public static void RestoreAll()
@@ -157,6 +206,7 @@ namespace PrototipoMove.Environment.Water
             Shader.SetGlobalVector(UnderwaterFogRangeId, Vector4.zero);
             Shader.SetGlobalVector(InteractorPosId, Vector4.zero);
             Shader.SetGlobalVector(InteractorVelId, Vector4.zero);
+            ClearAllRipples();
 
             if (_cachedFeature != null)
             {
@@ -406,7 +456,11 @@ namespace PrototipoMove.Environment.Water
             _interactorContactWeight = Mathf.MoveTowards(_interactorContactWeight, targetContact, dt * 6.5f);
             _interactorMoveEnergy = Mathf.MoveTowards(_interactorMoveEnergy, targetMoveEnergy, dt * 4.5f);
 
-            if (_interactorContactWeight > 0.001f)
+            // Advance all already-emitted world-space wave packets independently of player input!
+            // Existing waves ALWAYS continue expanding and dissipating smoothly — never overwritten!
+            AdvanceRippleBuffer(dt);
+
+            if (_interactorContactWeight > 0.001f && matchedConfig != null && matchedConfig.enableShaderRipples)
             {
                 Vector2 moveDir = stepDist > 0.002f
                     ? new Vector2(horizDelta.x, horizDelta.z).normalized
@@ -414,12 +468,56 @@ namespace PrototipoMove.Environment.Water
 
                 Shader.SetGlobalVector(InteractorPosId, new Vector4(pPos.x, bestSurfaceY, pPos.z, _interactorContactWeight));
                 Shader.SetGlobalVector(InteractorVelId, new Vector4(moveDir.x, moveDir.y, horizSpeed, _interactorMoveEnergy));
+
+                _timeSinceWaveEmit += dt;
+
+                if (!_wasInSurfaceContact)
+                {
+                    // Single crisp entry wave at the exact world point where player entered the water
+                    _wasInSurfaceContact = true;
+                    _distSinceWaveEmit = 0f;
+                    _timeSinceWaveEmit = 0f;
+                    _idleWaveTimer = 0f;
+                    EmitWorldRipple(pPos.x, pPos.z, 0.95f * _interactorContactWeight, matchedConfig.rippleWaveSpeed, matchedConfig.rippleLifetime);
+                }
+                else if (stepDist > 0.004f)
+                {
+                    // Distance-based wake emission: tapping directional keys barely moves -> never overwrites/spams!
+                    // Continuous walking/running leaves a true physical V-shaped Kelvin wake trailing behind.
+                    _distSinceWaveEmit += stepDist;
+                    _idleWaveTimer = 0f;
+
+                    if (_distSinceWaveEmit >= matchedConfig.rippleSpawnDistance &&
+                        _timeSinceWaveEmit >= matchedConfig.rippleMinInterval)
+                    {
+                        float strength = Mathf.Lerp(0.45f, 1.0f, _interactorMoveEnergy) * _interactorContactWeight;
+                        EmitWorldRipple(pPos.x, pPos.z, strength, matchedConfig.rippleWaveSpeed, matchedConfig.rippleLifetime);
+                        _distSinceWaveEmit = 0f;
+                        _timeSinceWaveEmit = 0f;
+                    }
+                }
+                else
+                {
+                    // Very gentle periodic breathing ripple when standing still in water
+                    _idleWaveTimer += dt;
+                    if (_idleWaveTimer >= matchedConfig.rippleIdleInterval &&
+                        _timeSinceWaveEmit >= matchedConfig.rippleMinInterval)
+                    {
+                        EmitWorldRipple(pPos.x, pPos.z, 0.28f * _interactorContactWeight, matchedConfig.rippleWaveSpeed * 0.85f, matchedConfig.rippleLifetime * 0.85f);
+                        _idleWaveTimer = 0f;
+                        _timeSinceWaveEmit = 0f;
+                    }
+                }
             }
             else
             {
+                _wasInSurfaceContact = false;
+                _distSinceWaveEmit = 0f;
                 Shader.SetGlobalVector(InteractorPosId, Vector4.zero);
                 Shader.SetGlobalVector(InteractorVelId, Vector4.zero);
             }
+
+            UploadRippleBufferToGpu();
 
             // Subtle walking splash droplets ONLY when moving in shallow-to-waist water (never idle, never submerged!)
             if (!inAnyWater || matchedConfig == null || !matchedConfig.enableWalkingSplashes || depth > matchedConfig.maxSplashDepth)
@@ -457,6 +555,108 @@ namespace PrototipoMove.Environment.Water
                     _distSinceSplash = 0f;
                 }
             }
+        }
+
+        private static void EmitWorldRipple(float worldX, float worldZ, float strength, float waveSpeed, float lifetime)
+        {
+            if (strength <= 0.01f) return;
+
+            // Prefer any expired/inactive slot first; otherwise overwrite the oldest ring-buffer slot
+            int targetSlot = -1;
+            for (int i = 0; i < MaxRippleSlots; i++)
+            {
+                if (RippleBuffer[i].Strength <= 0.001f)
+                {
+                    targetSlot = i;
+                    break;
+                }
+            }
+
+            if (targetSlot < 0)
+            {
+                targetSlot = _nextRippleSlot;
+                _nextRippleSlot = (_nextRippleSlot + 1) % MaxRippleSlots;
+            }
+
+            RippleBuffer[targetSlot] = new ActiveRipple
+            {
+                OriginX = worldX,
+                OriginZ = worldZ,
+                Age = 0f,
+                Strength = Mathf.Clamp01(strength),
+                WaveSpeed = Mathf.Max(0.25f, waveSpeed),
+                Lifetime = Mathf.Max(0.4f, lifetime)
+            };
+            _hasActiveRipples = true;
+        }
+
+        private static void AdvanceRippleBuffer(float dt)
+        {
+            if (!_hasActiveRipples) return;
+
+            bool anyAlive = false;
+            for (int i = 0; i < MaxRippleSlots; i++)
+            {
+                if (RippleBuffer[i].Strength <= 0.001f) continue;
+
+                RippleBuffer[i].Age += dt;
+                if (RippleBuffer[i].Age >= RippleBuffer[i].Lifetime)
+                {
+                    RippleBuffer[i].Strength = 0f;
+                    RippleBuffer[i].Age = 0f;
+                }
+                else
+                {
+                    anyAlive = true;
+                }
+            }
+
+            _hasActiveRipples = anyAlive;
+        }
+
+        private static void UploadRippleBufferToGpu()
+        {
+            int activeCount = 0;
+            for (int i = 0; i < MaxRippleSlots; i++)
+            {
+                ActiveRipple r = RippleBuffer[i];
+                if (r.Strength > 0.001f && r.Age < r.Lifetime)
+                {
+                    GpuRippleOrigins[activeCount] = new Vector4(r.OriginX, r.OriginZ, r.Age, r.Strength);
+                    GpuRippleParams[activeCount] = new Vector4(r.WaveSpeed, r.Lifetime, 0f, 0f);
+                    activeCount++;
+                }
+            }
+
+            for (int i = activeCount; i < MaxRippleSlots; i++)
+            {
+                GpuRippleOrigins[i] = Vector4.zero;
+                GpuRippleParams[i] = Vector4.zero;
+            }
+
+            Shader.SetGlobalInt(RippleCountId, activeCount);
+            Shader.SetGlobalVectorArray(RippleOriginsId, GpuRippleOrigins);
+            Shader.SetGlobalVectorArray(RippleParamsId, GpuRippleParams);
+        }
+
+        private static void ClearAllRipples()
+        {
+            for (int i = 0; i < MaxRippleSlots; i++)
+            {
+                RippleBuffer[i] = default;
+                GpuRippleOrigins[i] = Vector4.zero;
+                GpuRippleParams[i] = Vector4.zero;
+            }
+            _nextRippleSlot = 0;
+            _hasActiveRipples = false;
+            _distSinceWaveEmit = 0f;
+            _timeSinceWaveEmit = 0f;
+            _idleWaveTimer = 0f;
+            _wasInSurfaceContact = false;
+
+            Shader.SetGlobalInt(RippleCountId, 0);
+            Shader.SetGlobalVectorArray(RippleOriginsId, GpuRippleOrigins);
+            Shader.SetGlobalVectorArray(RippleParamsId, GpuRippleParams);
         }
 
         private static Transform ResolvePlayerTransform()

@@ -83,11 +83,16 @@ Shader "PrototipoMove/Environment/WaterURP"
             TEXTURE2D(_FoamMap);
             SAMPLER(sampler_FoamMap);
 
-            // Global interactor uniforms updated once per frame by WaterGlobalController
+            // Global interactor & world-space wave packet ring buffer updated once per frame by WaterGlobalController
             // _WaterInteractorPos: xyz = player world pos, w = surface contact weight [0..1]
             // _WaterInteractorVel: xy = move dir XZ, z = speed (m/s), w = smoothed ripple energy [0..1]
+            // _WaterRipples[i]:    xy = world origin XZ, z = age (s), w = initial strength [0..1]
+            // _WaterRippleParams[i]: x = wave propagation speed (m/s), y = lifetime (s)
             float4 _WaterInteractorPos;
             float4 _WaterInteractorVel;
+            int    _WaterRippleCount;
+            float4 _WaterRipples[12];
+            float4 _WaterRippleParams[12];
 
             CBUFFER_START(UnityPerMaterial)
                 float  _FlowMode;
@@ -163,7 +168,10 @@ Shader "PrototipoMove/Environment/WaterURP"
                 return n.xy;
             }
 
-            // Computes organic shader-driven concentric ripples & contact foam around the player's body
+            // Physical linear superposition of independent world-space Gaussian wave packets.
+            // Each wave packet stays anchored at its world-space emission point, propagates outward
+            // at constant physical speed, broadens via dispersion, and dissipates back to calm water —
+            // so new movements NEVER overwrite or reset earlier waves.
             void ComputePlayerInteraction(
                 float3 posWS,
                 float2 waterNormalNoise,
@@ -173,43 +181,85 @@ Shader "PrototipoMove/Environment/WaterURP"
                 rippleNormalOffset = 0.0;
                 contactFoam = 0.0;
 
+                float2 summedSlope = 0.0;
+                float foamWaveAccum = 0.0;
+                float noiseWarp = (waterNormalNoise.x + waterNormalNoise.y) * 0.09;
+
+                int count = min(_WaterRippleCount, 12);
+                for (int i = 0; i < count; i++)
+                {
+                    float4 rData = _WaterRipples[i];
+                    float strength = rData.w;
+                    if (strength <= 0.001)
+                        continue;
+
+                    float age = rData.z;
+                    float4 rParam = _WaterRippleParams[i];
+                    float waveSpeed = max(0.25, rParam.x);
+                    float lifetime = max(0.4, rParam.y);
+                    if (age >= lifetime)
+                        continue;
+
+                    float frontRadius = 0.18 + age * waveSpeed;
+                    // Physical dispersion: wave packet widens gently as it travels outward
+                    float packetWidth = 0.22 + age * 0.14;
+                    float maxReach = frontRadius + packetWidth * 2.8;
+
+                    float2 toPixel = posWS.xz - rData.xy;
+                    float distSq = dot(toPixel, toPixel);
+                    if (distSq >= maxReach * maxReach)
+                        continue;
+
+                    float dist = sqrt(distSq);
+                    float2 radialDir = dist > 0.001 ? (toPixel / dist) : float2(0.0, 1.0);
+
+                    // Subtle organic breakup from the water's own normal map
+                    float organicDist = dist + noiseWarp;
+                    float deltaR = organicDist - frontRadius;
+
+                    // Localized Gaussian wave packet traveling at constant phase velocity (zero phase jumps!)
+                    float invW = 1.0 / packetWidth;
+                    float gauss = exp(-0.5 * (deltaR * invW) * (deltaR * invW));
+
+                    // Physical wave train inside the packet (constant wavenumber k -> smooth continuous crests)
+                    float k = 12.5;
+                    float waveSlope = -sin(deltaR * k) * gauss;
+
+                    // Smooth birth fade-in + geometric 2D spreading (1/sqrt(r)) + viscous dissipation to 0
+                    float lifeNorm = saturate(age / lifetime);
+                    float birthFade = smoothstep(0.0, 0.14, age);
+                    float deathFade = (1.0 - lifeNorm) * (1.0 - lifeNorm);
+                    float spreading = rsqrt(1.0 + frontRadius * 2.2);
+                    float amp = strength * birthFade * deathFade * spreading;
+
+                    summedSlope += radialDir * (waveSlope * amp);
+
+                    // Subtle broken foam highlight only on fresh energetic inner crests
+                    foamWaveAccum += saturate(-waveSlope) * amp * (1.0 - lifeNorm) * 0.45;
+                }
+
+                // Soft physical slope limiter (tanh) so multiple superposed wakes blend naturally without clipping
+                rippleNormalOffset = tanh(summedSlope * (_InteractorRippleStrength * 1.15)) * 0.85;
+
+                // Soft continuous organic foam collar right where the body pierces the water surface
                 float contactWeight = _WaterInteractorPos.w;
-                if (contactWeight <= 0.001)
-                    return;
+                float collarMask = 0.0;
+                if (contactWeight > 0.001)
+                {
+                    float2 toBody = posWS.xz - _WaterInteractorPos.xz;
+                    float bodyDist = length(toBody) + noiseWarp;
+                    float moveEnergy = _WaterInteractorVel.w;
+                    collarMask = smoothstep(lerp(0.46, 0.72, moveEnergy), 0.14, bodyDist)
+                               * lerp(0.28, 0.92, moveEnergy) * contactWeight;
+                }
 
-                float2 toPixel = posWS.xz - _WaterInteractorPos.xz;
-                float distSq = dot(toPixel, toPixel);
-                float maxR = max(0.5, _InteractorRippleRadius);
-                if (distSq >= maxR * maxR)
-                    return;
-
-                float dist = sqrt(distSq);
-                float2 radialDir = dist > 0.001 ? (toPixel / dist) : float2(0.0, 1.0);
-
-                // Break up geometric perfection using the water's own normal map
-                float organicDist = dist + (waterNormalNoise.x + waterNormalNoise.y) * 0.14;
-                float moveEnergy = _WaterInteractorVel.w; // 0 = standing, 1 = running
-
-                // Concentric outward waves (subtle when idle, stronger & wider when moving)
-                float radiusNorm = saturate(dist / maxR);
-                float radialMask = (1.0 - radiusNorm) * (1.0 - radiusNorm) * smoothstep(0.10, 0.30, dist);
-                float waveFreq = lerp(9.5, 13.0, moveEnergy);
-                float waveSpeed = lerp(3.2, 6.2, moveEnergy);
-
-                float phase1 = organicDist * waveFreq - _Time.y * waveSpeed;
-                float phase2 = organicDist * (waveFreq * 1.65) - _Time.y * (waveSpeed * 1.35) + 1.7;
-
-                // Derivative of sine gives physical slope for normal perturbation
-                float slope = cos(phase1) * 0.72 + cos(phase2) * 0.28;
-                float amp = lerp(0.24, 1.0, moveEnergy) * contactWeight * _InteractorRippleStrength * radialMask;
-
-                rippleNormalOffset = radialDir * (slope * amp);
-
-                // Soft organic foam collar right where torso/legs pierce water surface
-                float collarMask = smoothstep(lerp(0.52, 0.85, moveEnergy), 0.16, organicDist);
-                float2 foamUv = posWS.xz * (_FoamScale * 1.4) + float2(_Time.y * 0.06, -_Time.y * 0.05);
-                half foamTex = SAMPLE_TEXTURE2D(_FoamMap, sampler_FoamMap, foamUv).r;
-                contactFoam = saturate(collarMask * foamTex * lerp(0.35, 1.0, moveEnergy) * contactWeight * _InteractorFoamStrength);
+                float foamSignal = saturate(collarMask + foamWaveAccum * 0.55);
+                if (foamSignal > 0.005)
+                {
+                    float2 foamUv = posWS.xz * (_FoamScale * 1.35) + float2(_Time.y * 0.05, -_Time.y * 0.04);
+                    half foamTex = SAMPLE_TEXTURE2D(_FoamMap, sampler_FoamMap, foamUv).r;
+                    contactFoam = saturate(foamSignal * foamTex * _InteractorFoamStrength);
+                }
             }
 
             half4 WaterFrag(Varyings input, FRONT_FACE_TYPE frontFace : FRONT_FACE_SEMANTIC) : SV_Target
@@ -245,30 +295,38 @@ Shader "PrototipoMove/Environment/WaterURP"
                 }
                 else
                 {
-                    // Curved Spline Stream:
-                    //   uv0.x = [0..1] across banks (faster flow in center)
-                    //   uv0.y = [0..1] normalized along spline (soft start/end cap blend)
+                    // Curved Spline Stream (shear-free continuous metric advection along UV1):
+                    //   uv0.x = [0..1] across banks (used ONLY for ripple/foam intensity, NEVER multiplied by _Time.y!)
+                    //   uv0.y = [0..1] normalized along spline (soft start/end cap blend into lake/terrain)
                     //   uv1   = continuous metric coordinates following every curve without stretching
                     float centerMask = pow(saturate(1.0 - abs(input.uv0.x - 0.5) * 2.0), 0.65);
-                    float flowSpeed = _StreamFlowSpeed * lerp(0.55, 1.25, centerMask);
 
-                    float2 metricUv = input.uv1 * _LargeRippleScale.xy;
-                    float2 uvA = metricUv - float2(0.0, _Time.y * flowSpeed);
-                    float2 uvB = input.uv1 * (_SmallRippleScale.xy * 1.45) - float2(_Time.y * 0.04, _Time.y * flowSpeed * 1.45);
+                    // Constant-speed advection guarantees zero UV shearing even after hours of gameplay!
+                    float2 uvA = input.uv1 * _LargeRippleScale.xy - float2(0.0, _Time.y * _StreamFlowSpeed);
+
+                    // Rotate second detail layer slightly (~18 deg) so ripples look organic and never striped
+                    float2 rotUv1 = float2(
+                        input.uv1.x * 0.951 - input.uv1.y * 0.309,
+                        input.uv1.x * 0.309 + input.uv1.y * 0.951);
+                    float2 uvB = rotUv1 * (_SmallRippleScale.xy * 1.35) - float2(0.0, _Time.y * _StreamFlowSpeed * 1.32);
+
+                    // Third counter-drifting micro-detail layer for crisp turbulent reflections from all angles
+                    float2 uvC = input.uv1 * (_SmallRippleScale.xy * 2.15) - float2(_Time.y * 0.04, _Time.y * _StreamFlowSpeed * 0.85);
 
                     float2 nA = SampleNormalXY(uvA);
                     float2 nB = SampleNormalXY(uvB);
-                    nXY = (nA * 0.62 + nB * 0.38);
+                    float2 nC = SampleNormalXY(uvC);
+                    nXY = (nA * 0.50 + nB * 0.32 + nC * 0.18) * lerp(0.72, 1.15, centerMask);
 
-                    // Subtle flowing whitewater foam streaks along center & curves
-                    float2 foamUvA = input.uv1 * float2(_FoamScale * 0.85, _FoamScale * 0.42) - float2(0.0, _Time.y * flowSpeed * 0.9);
-                    float2 foamUvB = input.uv1 * float2(_FoamScale * 1.35, _FoamScale * 0.65) - float2(0.0, _Time.y * flowSpeed * 1.25) + nXY * 0.12;
+                    // Organic flowing current foam streaks (constant-speed advection -> zero streaking artifacts)
+                    float2 foamUvA = input.uv1 * float2(_FoamScale * 0.75, _FoamScale * 0.45) - float2(0.0, _Time.y * _StreamFlowSpeed * 0.95);
+                    float2 foamUvB = rotUv1 * float2(_FoamScale * 1.15, _FoamScale * 0.70) - float2(0.0, _Time.y * _StreamFlowSpeed * 1.25) + nXY * 0.10;
                     half fA = SAMPLE_TEXTURE2D(_FoamMap, sampler_FoamMap, foamUvA).r;
                     half fB = SAMPLE_TEXTURE2D(_FoamMap, sampler_FoamMap, foamUvB).r;
-                    streamCurrentFoam = saturate((fA * fB * 1.8) * _StreamFoamIntensity * lerp(0.65, 1.15, centerMask));
+                    streamCurrentFoam = saturate((fA * fB * 1.85) * _StreamFoamIntensity * lerp(0.55, 1.15, centerMask));
 
-                    // Soft fade at very start and very end caps of the ribbon so it merges invisibly into lake/terrain
-                    streamCapFade = saturate(smoothstep(0.0, 0.04, input.uv0.y) * smoothstep(1.0, 0.93, input.uv0.y));
+                    // Smooth feather at start cap and mouth where stream merges seamlessly into the lake
+                    streamCapFade = saturate(smoothstep(0.0, 0.04, input.uv0.y) * smoothstep(1.0, 0.84, input.uv0.y));
                 }
 
                 // ----------------------------------------------------------------
