@@ -5,6 +5,7 @@
         "PrototipoMove.Environment",
         "PrototipoMove.Core",
         "PrototipoMove.Camera",
+        "Unity.Cinemachine",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.Splines",

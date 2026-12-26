@@ -2,7 +2,9 @@
     "name": "PrototipoMove.Camera",
     "rootNamespace": "PrototipoMove.Camera",
     "references": [
-        "PrototipoMove.Core"
+        "PrototipoMove.Core",
+        "Unity.Cinemachine",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

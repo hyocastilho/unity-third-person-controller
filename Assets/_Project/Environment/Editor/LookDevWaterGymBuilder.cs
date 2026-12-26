@@ -3,6 +3,7 @@ using System.IO;
 using PrototipoMove.Camera;
 using PrototipoMove.Core;
 using PrototipoMove.Environment.Water;
+using Unity.Cinemachine;
 using Unity.Mathematics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -54,6 +55,7 @@ namespace PrototipoMove.Environment.Editor
         public const string VolumeProfilePath = "Assets/_Project/Settings/SampleSceneProfile.asset";
         public const string PlayerPrefabPath = "Assets/_Project/Player/Prefabs/Player.prefab";
         public const string GameplayCameraPrefabPath = "Assets/_Project/Camera/Prefabs/GameplayCamera.prefab";
+        public const string CinemachineRigPrefabPath = "Assets/_Project/Camera/Prefabs/CM_ThirdPerson_Exploration.prefab";
         public const string BridgePrefabPath = "Assets/_Project/Environment/Architecture/Bridge/Prefabs/PF_Medieval_Bridge.prefab";
         public const string BoulderPrefabPath = "Assets/_Project/Environment/Terrain/Prefabs/PF_Boulder_LOD.prefab";
         public const string RockSmallPrefabPath = "Assets/_Project/Environment/Terrain/Prefabs/PF_RockSmall_LOD.prefab";
@@ -1124,22 +1126,50 @@ namespace PrototipoMove.Environment.Editor
                 playerInstance.transform.rotation = Quaternion.Euler(0f, 42f, 0f);
             }
 
-            // Frame Main Camera looking across the lake toward the bridge and curving creek
+            // Frame Main Camera + Cinemachine Rig looking across the lake toward the bridge and curving creek
             if (camInstance != null)
             {
                 float cy = SampleTerrainY(terrain, -18.5f, -17.0f) + 3.4f;
                 camInstance.transform.position = new Vector3(-18.5f, cy, -17.0f);
                 camInstance.transform.LookAt(new Vector3(1.5f, LakeWaterY + 0.2f, 0.5f));
+            }
 
-                var tpc = camInstance.GetComponent<ThirdPersonCamera>();
-                if (tpc != null && playerInstance != null)
+            GameObject cmRigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CinemachineRigPrefabPath);
+            if (cmRigPrefab != null)
+            {
+                var cmRigInstance = (GameObject)PrefabUtility.InstantiatePrefab(cmRigPrefab, scene);
+                cmRigInstance.name = "CM_ThirdPerson_Exploration";
+                if (camInstance != null && camInstance.transform.parent != null)
+                    cmRigInstance.transform.SetParent(camInstance.transform.parent, true);
+
+                if (playerInstance != null)
                 {
-                    var camSo = new SerializedObject(tpc);
-                    var targetProp = camSo.FindProperty("target");
-                    if (targetProp != null)
+                    Transform pivot = playerInstance.transform.Find("CameraPivot") ?? playerInstance.transform;
+                    var cmCam = cmRigInstance.GetComponent<CinemachineCamera>();
+                    if (cmCam != null)
                     {
-                        targetProp.objectReferenceValue = playerInstance.transform;
-                        camSo.ApplyModifiedPropertiesWithoutUndo();
+                        cmCam.Follow = pivot;
+                        cmCam.LookAt = pivot;
+                    }
+
+                    var orbital = cmRigInstance.GetComponent<CinemachineOrbitalFollow>();
+                    if (orbital != null)
+                    {
+                        var hAxis = orbital.HorizontalAxis;
+                        hAxis.Value = playerInstance.transform.eulerAngles.y;
+                        orbital.HorizontalAxis = hAxis;
+                    }
+
+                    var bridge = cmRigInstance.GetComponent<CinemachineCameraBridge>();
+                    if (bridge != null)
+                    {
+                        var bridgeSo = new SerializedObject(bridge);
+                        var overrideProp = bridgeSo.FindProperty("followTargetOverride");
+                        if (overrideProp != null)
+                        {
+                            overrideProp.objectReferenceValue = playerInstance.transform;
+                            bridgeSo.ApplyModifiedPropertiesWithoutUndo();
+                        }
                     }
                 }
             }

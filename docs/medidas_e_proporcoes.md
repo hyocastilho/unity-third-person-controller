@@ -63,14 +63,15 @@ Este documento registra a auditoria de dimensões reais (extraídas diretamente 
 | **Escada (`PF_Medieval_Stairs`)** | Profundidade do degrau (pisada) | `0,35 m – 0,40 m` | `0,462 m` (passo `0,500 m`) | **`0,370 m`** (passo `0,400 m`, `Visual.scaleZ = 0.80`) | Ajustado |
 | **Escada (Colisor)** | Rampa invisível suavizada | Rampa suave sem tremor | `Stairs_Ramp_Collider` a `-30,96°` (`sizeZ = 2,915 m`) | **`Stairs_Ramp_Collider` a `-36,87°`** (`sizeZ = 2,50 m`, `lPos = (0, 0.63, 1.09)`, root sem cisalhamento); `Stairs_Landing_Collider` (`sizeZ = 1,20 m`, `centerZ = 2,60 m`); cena `pos.z: 7,00 → 7,80` | Ajustado |
 
-### 3.3 Câmera de 3ª Pessoa
+### 3.3 Câmera de 3ª Pessoa (Cinemachine 3 — Estética Medieval AAA)
 
-| Elemento | Parâmetro | Regra / Alvo | Antes (Medido) | Depois (Aplicado) | Status |
+| Elemento | Parâmetro | Regra / Alvo | Antes (Script Próprio) | Depois (Cinemachine 3) | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Câmera (`GameplayCamera`)** | Field of View (FOV base) | `65° – 75°` | `60°` (`+7°` sprint = `67°`) | **`70°`** (`+5°` sprint = **`75°`**) | Ajustado |
-| **Câmera (`tpcOffset`)** | Distância atrás do personagem | `2,50 m – 3,50 m` | `4,50 m` (`z = -4,50`) | **`3,20 m`** (`z = -3,20`) | Ajustado |
-| **Câmera (`tpcOffset`)** | Altura do pivô | `1,80 m – 2,10 m` | `2,20 m` (`y = 2,20`) | **`1,90 m`** (`y = 1,90`) | Ajustado |
-| **Câmera (`shoulderOffset`)** | Enquadramento sobre o ombro | Olhos `1,70 m` / Dist. `2,50 – 3,50 m` | `(0.70, 1.80, -2.20)` | **`(0.65, 1.70, -2.50)`** | Ajustado |
+| **Câmera (`CM_ThirdPerson_Exploration`)** | Field of View (FOV base / sprint / ombro) | `50° – 60°` cinematográfico | `70°` (`+5°` sprint = `75°`) | **`54°`** base / **`60°`** sprint / **`48°`** ombro | Migrado |
+| **Órbita (`CinemachineOrbitalFollow`)** | Estilo e Raio (Center Rig) | `ThreeRing` `3,00 – 3,60 m` | `3,20 m` fixo (`z = -3,20`) | **`3,35 m`** (`RadialAxis 1.0 → 1.15` sprint / `0.78` ombro) | Migrado |
+| **Pivô (`Player/CameraPivot`)** | Altura do pivô de tracking | Peito superior / ombro (`~1,58 m`) | `y = 1,90 m` | **`1,58 m`** + Center Height `+0,20 m` (`~1,78 m` efetivo) | Migrado |
+| **Composição (`CinemachineRotationComposer`)** | Enquadramento sobre o ombro | Regra dos Terços em Screen Space | `x = 0` (tpc) / `0.65` (ombro) | **`ScreenPosition (-0.10, 0.04)`** exploração / **`(-0.22, 0.02)`** ombro | Migrado |
+| **Colisão (`CinemachineDeoccluder`)** | Proteção anti-clipping | Layer 6 (`Environment`) | SphereCast manual | **`CameraRadius = 0.30 m`**, `DampingWhenOccluded = 0.05`, `Damping = 0.55` | Migrado |
 
 ---
 

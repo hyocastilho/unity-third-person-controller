@@ -6,48 +6,95 @@ namespace PrototipoMove.Player
     [RequireComponent(typeof(CharacterController))]
     public class PlayerMovement : MonoBehaviour, ICameraFollowTarget
     {
+        private const float InputDeadzoneSqr = 0.0001f;
+        private const float StopSnapThresholdSqr = 0.0009f;
+        private const float TurnAroundDotThreshold = -0.25f; // ~105 graus de reversão
+
         [Header("Configuração de Dados")]
         [SerializeField] private PlayerMovementConfig config;
 
-        [Header("Referências")]
+        [Header("Referências (opcional — usa Camera.main / CinemachineBrain se vazio)")]
         [SerializeField] private Transform cameraTransform;
 
-        [Header("Fallback Local (usado apenas se Config estiver vazio)")]
-        [SerializeField] private float moveSpeed = 5f;
-        [SerializeField] private float sprintSpeed = 8.5f;
-        [SerializeField] private float rotationSpeed = 12f;
-        [SerializeField] private float jumpHeight = 1.2f;
-        [SerializeField] private float gravity = -22f;
+        [Header("Velocidades Medievais (Fallback se Config vazio)")]
+        [SerializeField, Min(0.5f)] private float moveSpeed = 2.15f;
+        [SerializeField, Min(1f)] private float sprintSpeed = 5.15f;
 
-        [Header("Game Feel")]
-        [SerializeField, Min(1f)] private float groundAcceleration = 16f;
-        [SerializeField, Min(1f)] private float groundDeceleration = 20f;
-        [SerializeField, Min(1f)] private float airAcceleration = 8f;
+        [Header("Inércia e Peso Corporal (SmoothDamp)")]
+        [SerializeField, Range(0.05f, 0.8f)] private float accelerationTime = 0.24f;
+        [SerializeField, Range(0.05f, 0.8f)] private float decelerationTime = 0.22f;
+        [SerializeField, Range(0.08f, 0.9f)] private float turnAroundSmoothTime = 0.32f;
+        [SerializeField, Range(0.1f, 1.5f)] private float airSmoothTime = 0.45f;
+        [SerializeField, Range(0.05f, 0.8f)] private float startupRampDuration = 0.30f;
+        [SerializeField] private AnimationCurve accelerationCurve = new AnimationCurve(
+            new Keyframe(0f, 0.40f, 0f, 2.2f),
+            new Keyframe(0.45f, 0.88f, 0.7f, 0.5f),
+            new Keyframe(1f, 1f, 0f, 0f)
+        );
+
+        [Header("Rotação Suavizada")]
+        [SerializeField, Range(0.04f, 0.5f)] private float rotationSmoothTimeWalk = 0.14f;
+        [SerializeField, Range(0.06f, 0.6f)] private float rotationSmoothTimeSprint = 0.22f;
+
+        [Header("Sincronia com BlendTree Locomotion")]
+        [SerializeField, Range(0.1f, 0.8f)] private float walkBlendThreshold = 0.38f;
+
+        [Header("Pulo e Gravidade")]
+        [SerializeField, Min(0.1f)] private float jumpHeight = 1.2f;
+        [SerializeField] private float gravity = -22f;
         [SerializeField, Min(0f)] private float coyoteTime = 0.10f;
         [SerializeField, Min(0f)] private float jumpBufferTime = 0.12f;
 
         private CharacterController controller;
         private PlayerVitals vitals;
         private PlayerMovementSensors sensors;
-        private Vector3 currentHorizontalVelocity;
-        private Vector3 verticalVelocity;
         private InputManager inputManager;
         private GameStateManager gameStateManager;
+
+        private Vector3 currentHorizontalVelocity;
+        private Vector3 horizontalSmoothVelocity;
+        private Vector3 verticalVelocity;
+        private float currentYawVelocity;
+        private float startupRampTimer;
+
         private bool isInputSubscribed;
         private float coyoteTimer;
         private float jumpBufferTimer;
-
         private bool _drivenByStateMachine;
         private float _airborneGraceTimer;
 
         public bool IsSprinting { get; private set; }
         public float HorizontalSpeed => currentHorizontalVelocity.magnitude;
-        public float NormalizedSpeed => sprintSpeed > 0.01f ? Mathf.Clamp01(HorizontalSpeed / sprintSpeed) : 0f;
         public float VerticalSpeed => verticalVelocity.y;
         public bool IsAirborneFromJump { get; private set; }
         public bool IsGroundedStable => (sensors != null ? sensors.IsGrounded : (controller != null && controller.isGrounded))
             || (!IsAirborneFromJump && _airborneGraceTimer < 0.12f);
         public bool CanJump => coyoteTimer > 0f;
+
+        /// <summary>
+        /// Mapeia a velocidade real (m/s) exatamente para os thresholds do BlendTree Locomotion
+        /// (0 -> Idle, walkBlendThreshold -> Walk, 1 -> Sprint), evitando foot sliding ao ajustar velocidades.
+        /// </summary>
+        public float NormalizedSpeed
+        {
+            get
+            {
+                float speed = HorizontalSpeed;
+                if (speed <= 0.01f)
+                    return 0f;
+
+                if (speed <= moveSpeed)
+                {
+                    return moveSpeed > 0.01f
+                        ? Mathf.Lerp(0f, walkBlendThreshold, speed / moveSpeed)
+                        : 0f;
+                }
+
+                float sprintRange = Mathf.Max(0.01f, sprintSpeed - moveSpeed);
+                float sprintT = Mathf.Clamp01((speed - moveSpeed) / sprintRange);
+                return Mathf.Lerp(walkBlendThreshold, 1f, sprintT);
+            }
+        }
 
         public void SetDrivenByStateMachine(bool driven)
         {
@@ -67,7 +114,10 @@ namespace PrototipoMove.Player
         public void TickDeadGravity(float dt)
         {
             currentHorizontalVelocity = Vector3.zero;
+            horizontalSmoothVelocity = Vector3.zero;
+            startupRampTimer = 0f;
             IsSprinting = false;
+
             if (!controller.isGrounded)
             {
                 verticalVelocity.y -= Mathf.Abs(gravity) * dt;
@@ -78,16 +128,17 @@ namespace PrototipoMove.Player
         public void AddExternalHorizontalImpulse(Vector3 velocity, float dt)
         {
             if (controller != null && controller.enabled)
-            {
                 controller.Move(velocity * dt);
-            }
         }
 
         public void TickMovement(float dt, float speedMultiplier, bool allowRotation, bool allowSprint, Vector3 externalHorizontalVelocity = default)
         {
+            if (dt <= 0f)
+                return;
+
             sensors?.SampleSensors();
-            Vector3 moveDirection = GetMoveDirection();
-            bool hasMoveInput = moveDirection.sqrMagnitude > 0.0001f;
+            Vector3 moveDirection = GetCameraRelativeMoveDirection();
+            bool hasMoveInput = moveDirection.sqrMagnitude > InputDeadzoneSqr;
             bool groundedForMove = controller.isGrounded || (sensors != null && sensors.IsGrounded && !IsAirborneFromJump);
 
             IsSprinting = allowSprint
@@ -96,21 +147,10 @@ namespace PrototipoMove.Player
                 && hasMoveInput
                 && groundedForMove;
 
-            float baseSpeed = IsSprinting ? sprintSpeed : moveSpeed;
-            Vector3 targetHorizontalVelocity = moveDirection * (baseSpeed * Mathf.Clamp01(speedMultiplier));
+            UpdateWeightedHorizontalVelocity(moveDirection, hasMoveInput, groundedForMove, speedMultiplier, dt);
 
-            float accelRate = groundedForMove
-                ? (hasMoveInput ? groundAcceleration : groundDeceleration)
-                : airAcceleration;
-
-            float blend = 1f - Mathf.Exp(-accelRate * dt);
-            currentHorizontalVelocity = Vector3.Lerp(currentHorizontalVelocity, targetHorizontalVelocity, blend);
-
-            if (!hasMoveInput && currentHorizontalVelocity.sqrMagnitude < 0.0004f)
-                currentHorizontalVelocity = Vector3.zero;
-
-            if (allowRotation)
-                HandleRotation(moveDirection, dt);
+            if (allowRotation && hasMoveInput)
+                HandleWeightedRotation(moveDirection, dt);
 
             UpdateVerticalPhysics(dt, consumeBufferedJump: false);
             controller.Move((currentHorizontalVelocity + externalHorizontalVelocity + verticalVelocity) * dt);
@@ -132,25 +172,7 @@ namespace PrototipoMove.Player
         private void Start()
         {
             TrySubscribeInput();
-            if (cameraTransform == null && UnityEngine.Camera.main != null)
-                cameraTransform = UnityEngine.Camera.main.transform;
-        }
-
-        private void ApplyConfigIfAssigned()
-        {
-            if (config == null)
-                return;
-
-            moveSpeed = config.moveSpeed;
-            sprintSpeed = config.sprintSpeed;
-            rotationSpeed = config.rotationSpeed;
-            jumpHeight = config.jumpHeight;
-            gravity = config.gravity;
-            groundAcceleration = config.groundAcceleration;
-            groundDeceleration = config.groundDeceleration;
-            airAcceleration = config.airAcceleration;
-            coyoteTime = config.coyoteTime;
-            jumpBufferTime = config.jumpBufferTime;
+            ResolveCameraTransform();
         }
 
         private void OnDisable()
@@ -158,6 +180,9 @@ namespace PrototipoMove.Player
             UnsubscribeInput();
             jumpBufferTimer = 0f;
             coyoteTimer = 0f;
+            startupRampTimer = 0f;
+            horizontalSmoothVelocity = Vector3.zero;
+            currentYawVelocity = 0f;
             IsAirborneFromJump = false;
             IsSprinting = false;
         }
@@ -169,19 +194,7 @@ namespace PrototipoMove.Player
 
             if (vitals != null && vitals.IsDead)
             {
-                currentHorizontalVelocity = Vector3.zero;
-                jumpBufferTimer = 0f;
-                coyoteTimer = 0f;
-                IsAirborneFromJump = false;
-                IsSprinting = false;
-
-                if (!controller.isGrounded)
-                {
-                    float gravityMagnitude = Mathf.Abs(gravity);
-                    verticalVelocity.y -= gravityMagnitude * Time.deltaTime;
-                    controller.Move(verticalVelocity * Time.deltaTime);
-                }
-
+                TickDeadGravity(Time.deltaTime);
                 return;
             }
 
@@ -192,34 +205,165 @@ namespace PrototipoMove.Player
                 return;
             }
 
-            Vector3 moveDirection = GetMoveDirection();
-            bool hasMoveInput = moveDirection.sqrMagnitude > 0.0001f;
+            float dt = Time.deltaTime;
+            Vector3 moveDirection = GetCameraRelativeMoveDirection();
+            bool hasMoveInput = moveDirection.sqrMagnitude > InputDeadzoneSqr;
+            bool isGrounded = controller.isGrounded;
 
             IsSprinting = inputManager != null
                 && inputManager.IsSprintPressed
                 && hasMoveInput
-                && controller.isGrounded;
+                && isGrounded;
 
-            float targetSpeed = IsSprinting ? sprintSpeed : moveSpeed;
-            Vector3 targetHorizontalVelocity = moveDirection * targetSpeed;
+            UpdateWeightedHorizontalVelocity(moveDirection, hasMoveInput, isGrounded, 1f, dt);
 
-            float accelRate = controller.isGrounded
-                ? (hasMoveInput ? groundAcceleration : groundDeceleration)
-                : airAcceleration;
+            if (hasMoveInput)
+                HandleWeightedRotation(moveDirection, dt);
 
-            float blend = 1f - Mathf.Exp(-accelRate * Time.deltaTime);
-            currentHorizontalVelocity = Vector3.Lerp(currentHorizontalVelocity, targetHorizontalVelocity, blend);
+            UpdateVerticalPhysics(dt, consumeBufferedJump: true);
+            controller.Move((currentHorizontalVelocity + verticalVelocity) * dt);
+        }
 
-            if (!hasMoveInput && currentHorizontalVelocity.sqrMagnitude < 0.0004f)
+        private void ApplyConfigIfAssigned()
+        {
+            if (config == null)
+                return;
+
+            moveSpeed = config.moveSpeed;
+            sprintSpeed = config.sprintSpeed;
+            accelerationTime = config.accelerationTime;
+            decelerationTime = config.decelerationTime;
+            turnAroundSmoothTime = config.turnAroundSmoothTime;
+            airSmoothTime = config.airSmoothTime;
+            startupRampDuration = config.startupRampDuration;
+            if (config.accelerationCurve != null && config.accelerationCurve.length > 0)
+                accelerationCurve = config.accelerationCurve;
+
+            rotationSmoothTimeWalk = config.rotationSmoothTimeWalk;
+            rotationSmoothTimeSprint = config.rotationSmoothTimeSprint;
+            walkBlendThreshold = config.walkBlendThreshold;
+            jumpHeight = config.jumpHeight;
+            gravity = config.gravity;
+            coyoteTime = config.coyoteTime;
+            jumpBufferTime = config.jumpBufferTime;
+        }
+
+        private void UpdateWeightedHorizontalVelocity(
+            Vector3 moveDirection,
+            bool hasMoveInput,
+            bool isGrounded,
+            float speedMultiplier,
+            float dt)
+        {
+            // Curva de arranque pesado ao sair do repouso (sensação de massa/armadura)
+            if (hasMoveInput)
             {
-                currentHorizontalVelocity = Vector3.zero;
+                startupRampTimer = Mathf.Min(startupRampDuration, startupRampTimer + dt);
+            }
+            else if (currentHorizontalVelocity.sqrMagnitude < 0.04f)
+            {
+                startupRampTimer = 0f;
             }
 
-            HandleRotation(moveDirection, Time.deltaTime);
-            HandleGravityAndJump();
+            float rampNormalized = startupRampDuration > 0.001f
+                ? Mathf.Clamp01(startupRampTimer / startupRampDuration)
+                : 1f;
+            float startupFactor = hasMoveInput && accelerationCurve != null
+                ? Mathf.Clamp01(accelerationCurve.Evaluate(rampNormalized))
+                : 1f;
 
-            Vector3 finalVelocity = currentHorizontalVelocity + verticalVelocity;
-            controller.Move(finalVelocity * Time.deltaTime);
+            float baseSpeed = IsSprinting ? sprintSpeed : moveSpeed;
+            Vector3 targetVelocity = hasMoveInput
+                ? moveDirection * (baseSpeed * Mathf.Clamp01(speedMultiplier) * startupFactor)
+                : Vector3.zero;
+
+            float smoothTime;
+            if (!isGrounded)
+            {
+                smoothTime = airSmoothTime;
+            }
+            else if (!hasMoveInput)
+            {
+                smoothTime = decelerationTime;
+            }
+            else
+            {
+                // Detecta reversão brusca (> ~105°) enquanto em movimento para dar inércia de "plantar o pé"
+                bool isReversing = currentHorizontalVelocity.sqrMagnitude > 0.25f
+                    && Vector3.Dot(currentHorizontalVelocity.normalized, moveDirection.normalized) < TurnAroundDotThreshold;
+
+                smoothTime = isReversing ? turnAroundSmoothTime : accelerationTime;
+            }
+
+            currentHorizontalVelocity = Vector3.SmoothDamp(
+                currentHorizontalVelocity,
+                targetVelocity,
+                ref horizontalSmoothVelocity,
+                smoothTime,
+                Mathf.Infinity,
+                dt);
+
+            if (!hasMoveInput && currentHorizontalVelocity.sqrMagnitude < StopSnapThresholdSqr)
+            {
+                currentHorizontalVelocity = Vector3.zero;
+                horizontalSmoothVelocity = Vector3.zero;
+            }
+        }
+
+        private void HandleWeightedRotation(Vector3 direction, float dt)
+        {
+            if (direction.sqrMagnitude <= 0.0025f)
+                return;
+
+            float targetYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            float smoothTime = IsSprinting ? rotationSmoothTimeSprint : rotationSmoothTimeWalk;
+
+            float smoothedYaw = Mathf.SmoothDampAngle(
+                transform.eulerAngles.y,
+                targetYaw,
+                ref currentYawVelocity,
+                smoothTime,
+                Mathf.Infinity,
+                dt);
+
+            transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
+        }
+
+        private Vector3 GetCameraRelativeMoveDirection()
+        {
+            Vector2 moveInput = inputManager != null ? inputManager.MoveInput : Vector2.zero;
+            if (moveInput.sqrMagnitude <= InputDeadzoneSqr)
+                return Vector3.zero;
+
+            Transform cam = ResolveCameraTransform();
+            if (cam == null)
+            {
+                Vector3 raw = new Vector3(moveInput.x, 0f, moveInput.y);
+                return raw.sqrMagnitude > 1f ? raw.normalized : raw;
+            }
+
+            // Projeção segura no plano XZ (compatível com CinemachineBrain na Main Camera)
+            Vector3 camForward = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
+            if (camForward.sqrMagnitude < 0.001f)
+                camForward = Vector3.ProjectOnPlane(cam.up, Vector3.up);
+            camForward.Normalize();
+
+            Vector3 camRight = Vector3.ProjectOnPlane(cam.right, Vector3.up).normalized;
+
+            Vector3 worldMove = camForward * moveInput.y + camRight * moveInput.x;
+            return worldMove.sqrMagnitude > 1f ? worldMove.normalized : worldMove;
+        }
+
+        private Transform ResolveCameraTransform()
+        {
+            if (cameraTransform != null)
+                return cameraTransform;
+
+            UnityEngine.Camera mainCam = UnityEngine.Camera.main;
+            if (mainCam != null)
+                cameraTransform = mainCam.transform;
+
+            return cameraTransform;
         }
 
         private void TrySubscribeInput()
@@ -259,49 +403,10 @@ namespace PrototipoMove.Player
             jumpBufferTimer = jumpBufferTime;
         }
 
-        private Vector3 GetMoveDirection()
-        {
-            Vector2 moveInput = inputManager != null ? inputManager.MoveInput : Vector2.zero;
-            if (moveInput.sqrMagnitude <= 0.0001f)
-                return Vector3.zero;
-
-            if (cameraTransform != null)
-            {
-                Vector3 camForward = cameraTransform.forward;
-                Vector3 camRight = cameraTransform.right;
-                camForward.y = 0f;
-                camRight.y = 0f;
-                camForward.Normalize();
-                camRight.Normalize();
-
-                Vector3 worldMove = camForward * moveInput.y + camRight * moveInput.x;
-                return worldMove.sqrMagnitude > 1f ? worldMove.normalized : worldMove;
-            }
-
-            Vector3 rawMove = new Vector3(moveInput.x, 0f, moveInput.y);
-            return rawMove.sqrMagnitude > 1f ? rawMove.normalized : rawMove;
-        }
-
-        private void HandleRotation(Vector3 direction, float dt)
-        {
-            if (direction.sqrMagnitude <= 0.01f) return;
-
-            Quaternion targetRotation = Quaternion.LookRotation(direction);
-            float t = 1f - Mathf.Exp(-rotationSpeed * dt);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, t);
-        }
-
-        private void HandleGravityAndJump()
-        {
-            UpdateVerticalPhysics(Time.deltaTime, consumeBufferedJump: true);
-        }
-
         private void UpdateVerticalPhysics(float dt, bool consumeBufferedJump)
         {
             if ((controller.collisionFlags & CollisionFlags.Above) != 0 && verticalVelocity.y > 0f)
-            {
                 verticalVelocity.y = 0f;
-            }
 
             bool isGroundedNow = controller.isGrounded
                 || (sensors != null && sensors.IsGrounded && !IsAirborneFromJump && verticalVelocity.y <= 0f);

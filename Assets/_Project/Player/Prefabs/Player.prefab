@@ -477,6 +477,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4494413961478403166}
+  - {fileID: 373266893338186327}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!143 &1285982163671496139
@@ -520,12 +521,49 @@ MonoBehaviour:
   cameraTransform: {fileID: 0}
   moveSpeed: 5
   sprintSpeed: 8.5
-  rotationSpeed: 12
+  accelerationTime: 0.24
+  decelerationTime: 0.22
+  turnAroundSmoothTime: 0.32
+  airSmoothTime: 0.45
+  startupRampDuration: 0.3
+  accelerationCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.4
+      inSlope: 0
+      outSlope: 2.2
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.45
+      value: 0.88
+      inSlope: 0.7
+      outSlope: 0.5
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  rotationSmoothTimeWalk: 0.14
+  rotationSmoothTimeSprint: 0.22
+  walkBlendThreshold: 0.38
   jumpHeight: 1.2
   gravity: -22
-  groundAcceleration: 16
-  groundDeceleration: 20
-  airAcceleration: 8
   coyoteTime: 0.1
   jumpBufferTime: 0.12
 --- !u!114 &2189949091281777650
@@ -545,6 +583,10 @@ MonoBehaviour:
   sprintAnimSpeed: 1.4
   speedBlendRate: 10
   layerWeightBlendSpeed: 14
+  accelDampTime: 0.12
+  decelDampTime: 0.16
+  inactivityLookAroundDelay: 7
+  lookAroundClipDuration: 6.33
 --- !u!114 &884844719123060450
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2510,6 +2552,37 @@ Transform:
   m_Children:
   - {fileID: 3062643284143523375}
   m_Father: {fileID: 4990374425720699673}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7444075129815279919
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 373266893338186327}
+  m_Layer: 0
+  m_Name: CameraPivot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &373266893338186327
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7444075129815279919}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.58, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8090164270905645114}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7515092255553049441
 GameObject:

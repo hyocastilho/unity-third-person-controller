@@ -12,13 +12,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 114472f94fa01ec44928e749ccf4c347, type: 3}
   m_Name: DefaultPlayerMovementConfig
   m_EditorClassIdentifier: PrototipoMove.Player::PrototipoMove.Player.PlayerMovementConfig
-  moveSpeed: 2.6
-  sprintSpeed: 6.8
-  rotationSpeed: 12
+  moveSpeed: 2.15
+  sprintSpeed: 5.15
+  accelerationTime: 0.24
+  decelerationTime: 0.22
+  turnAroundSmoothTime: 0.32
+  airSmoothTime: 0.45
+  startupRampDuration: 0.3
+  accelerationCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.4
+      inSlope: 0
+      outSlope: 2.2
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.45
+      value: 0.88
+      inSlope: 0.7
+      outSlope: 0.5
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  rotationSmoothTimeWalk: 0.14
+  rotationSmoothTimeSprint: 0.22
+  walkBlendThreshold: 0.38
   jumpHeight: 1.2
   gravity: -22
-  groundAcceleration: 11
-  groundDeceleration: 14
-  airAcceleration: 8
   coyoteTime: 0.1
   jumpBufferTime: 0.12

@@ -3,6 +3,7 @@ using System.IO;
 using PrototipoMove.Camera;
 using PrototipoMove.Core;
 using PrototipoMove.Environment.Terrain;
+using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -37,6 +38,7 @@ namespace PrototipoMove.Environment.Editor
         public const string PlayerPrefabPath = "Assets/_Project/Player/Prefabs/Player.prefab";
         public const string HorsePrefabPath = "Assets/_Project/Mounts/Horse/Prefabs/PF_Horse_Arabian.prefab";
         public const string GameplayCameraPrefabPath = "Assets/_Project/Camera/Prefabs/GameplayCamera.prefab";
+        public const string CinemachineRigPrefabPath = "Assets/_Project/Camera/Prefabs/CM_ThirdPerson_Exploration.prefab";
         private const int EnvironmentLayer = 6;
 
         private static readonly string[] TerrainLayerPaths =
@@ -496,22 +498,41 @@ namespace PrototipoMove.Environment.Editor
                 horseInstance.transform.rotation = Quaternion.Euler(0f, 212f, 0f);
             }
 
-            // Frame Main Camera cleanly behind Player now that terrain height is known.
+            // Frame Main Camera + Cinemachine Rig cleanly behind Player now that terrain height is known.
             if (camInstance != null)
             {
                 Vector3 camPos = SampleTerrainPos(terrain, -1.1f, -2.6f) + Vector3.up * 1.9f;
                 camInstance.transform.position = camPos;
                 camInstance.transform.rotation = Quaternion.Euler(10f, 0f, 0f);
+            }
 
-                var tpc = camInstance.GetComponent<ThirdPersonCamera>();
-                if (tpc != null && playerInstance != null)
+            GameObject cmRigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CinemachineRigPrefabPath);
+            if (cmRigPrefab != null)
+            {
+                var cmRigInstance = (GameObject)PrefabUtility.InstantiatePrefab(cmRigPrefab, scene);
+                cmRigInstance.name = "CM_ThirdPerson_Exploration";
+                cmRigInstance.transform.SetParent(cameraRoot.transform, true);
+
+                if (playerInstance != null)
                 {
-                    var camSo = new SerializedObject(tpc);
-                    SerializedProperty targetProp = camSo.FindProperty("target");
-                    if (targetProp != null)
+                    Transform pivot = playerInstance.transform.Find("CameraPivot") ?? playerInstance.transform;
+                    var cmCam = cmRigInstance.GetComponent<CinemachineCamera>();
+                    if (cmCam != null)
                     {
-                        targetProp.objectReferenceValue = playerInstance.transform;
-                        camSo.ApplyModifiedPropertiesWithoutUndo();
+                        cmCam.Follow = pivot;
+                        cmCam.LookAt = pivot;
+                    }
+
+                    var bridge = cmRigInstance.GetComponent<CinemachineCameraBridge>();
+                    if (bridge != null)
+                    {
+                        var bridgeSo = new SerializedObject(bridge);
+                        SerializedProperty overrideProp = bridgeSo.FindProperty("followTargetOverride");
+                        if (overrideProp != null)
+                        {
+                            overrideProp.objectReferenceValue = playerInstance.transform;
+                            bridgeSo.ApplyModifiedPropertiesWithoutUndo();
+                        }
                     }
                 }
             }

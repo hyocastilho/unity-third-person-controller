@@ -12,8 +12,8 @@ GameObject:
   - component: {fileID: 3181786743582075223}
   - component: {fileID: 4466561087189585959}
   - component: {fileID: 5395875003929324704}
-  - component: {fileID: 7165811941402391071}
   - component: {fileID: 3282073806669971846}
+  - component: {fileID: 8328629961685532880}
   m_Layer: 0
   m_Name: GameplayCamera
   m_TagString: MainCamera
@@ -69,7 +69,7 @@ Camera:
     height: 1
   near clip plane: 0.1
   far clip plane: 250
-  field of view: 70
+  field of view: 54
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -139,49 +139,6 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!114 &7165811941402391071
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6415579085229041162}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e26ad806800978245b446ee3b520105c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PrototipoMove.Camera.ThirdPersonCamera
-  config: {fileID: 11400000, guid: 5814c1da8b2f9bf44bd89cea1bbfcbed, type: 2}
-  target: {fileID: 0}
-  tpcOffset: {x: 0, y: 1.9, z: -3.2}
-  shoulderOffset: {x: 0.65, y: 1.7, z: -2.5}
-  transitionSpeed: 6
-  mouseSensitivity: 0.15
-  gamepadSensitivity: 140
-  initialPitch: 10
-  minPitch: -30
-  maxPitch: 60
-  cursorLockDelay: 0.2
-  collisionLayers:
-    serializedVersion: 2
-    m_Bits: 64
-  cameraRadius: 0.25
-  collisionBuffer: 0.08
-  collisionReturnSpeed: 8
-  minDistance: 0.75
-  tightSpaceLift: 0.6
-  verticalSmoothTimeGrounded: 0.14
-  verticalSmoothTimeAirborne: 0.05
-  enableSprintBob: 1
-  sprintBobFrequency: 14
-  sprintBobHorizontal: 0.09
-  sprintBobVertical: 0.045
-  sprintRollAngle: 1.2
-  shoulderBobMultiplier: 0.45
-  bobSmoothSpeed: 10
-  enableSprintFov: 1
-  sprintFovBoost: 5
-  fovTransitionSpeed: 8
 --- !u!114 &3282073806669971846
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -199,3 +156,35 @@ MonoBehaviour:
     cullDistance: 75
   - layerName: Enemy
     cullDistance: 120
+--- !u!114 &8328629961685532880
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6415579085229041162}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72ece51f2901e7445ab60da3685d6b5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineBrain
+  ShowDebugText: 0
+  ShowCameraFrustum: 1
+  IgnoreTimeScale: 0
+  WorldUpOverride: {fileID: 0}
+  ChannelMask: -1
+  UpdateMethod: 1
+  BlendUpdateMethod: 1
+  LensModeOverride:
+    Enabled: 0
+    DefaultMode: 2
+  DefaultBlend:
+    Style: 1
+    Time: 0.6
+    CustomCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  CustomBlends: {fileID: 0}
